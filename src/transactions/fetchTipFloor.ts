@@ -2,6 +2,14 @@ const TIMEOUT_MS = 2_000;
 const TTL_MS = 15_000;
 const FAIL_TTL_MS = 3_000;
 
+/**
+ * Largest tip-floor value, in SOL, accepted from the feed. Anything outside
+ * this range is treated as malformed, so a broken or compromised feed cannot
+ * propose an absurd tip in the first place. Mirrors the Rust SDK
+ * (`MAX_PLAUSIBLE_TIP_FLOOR_SOL` in `src/optimized_transaction.rs`).
+ */
+const MAX_PLAUSIBLE_TIP_FLOOR_SOL = 1.0;
+
 let cached: { value: number | undefined; expires: number } | undefined;
 
 const get = async (signal: AbortSignal): Promise<number | undefined> => {
@@ -14,7 +22,15 @@ const get = async (signal: AbortSignal): Promise<number | undefined> => {
     const json = await res.json();
     const val = json?.[0]?.landed_tips_75th_percentile;
 
-    return typeof val === "number" ? val : undefined;
+    // `typeof val === "number"` alone also accepts NaN, Infinity, negatives,
+    // and absurd values; any of those must fall back to the tier minimum
+    // instead of reaching `BigInt(...)` (which throws on Infinity) or being
+    // paid as the tip.
+    return Number.isFinite(val) &&
+      val >= 0 &&
+      val <= MAX_PLAUSIBLE_TIP_FLOOR_SOL
+      ? val
+      : undefined;
   } catch {
     return undefined;
   }
