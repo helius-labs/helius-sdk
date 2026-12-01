@@ -279,14 +279,14 @@ Enhanced RPC methods, available only with Helius.
 
 **Historical Accounts (Beta)**
 
-Read accounts as they were at a past slot, or immediately after a specific transaction within that slot. Mainnet only, from slot 444959999 onward.
+Read accounts as they were at a past slot, or immediately after a specific transaction within that slot. Mainnet only, Business plans and above, from slot 444959999 onward.
 
 - `getHistoricalAccountInfo()`: Get an account at a past slot or transaction, with `lastUpdatedAt` pointing to the write that produced that state.
 - `getHistoricalTokenAccountsByOwner()`: Get the SPL Token and Token-2022 accounts a wallet owned at a past slot or transaction, optionally for one mint or token program, with cursor pagination.
 
 [**Staking**](https://www.helius.dev/docs/staking/how-to-stake-with-helius-programmatically)
 
-The easiest way to stake with Helius programmatically. Available on the `helius.staking` namespace.
+The easiest way to stake with Helius programmatically. Available on the `helius.stake` namespace.
 
 - `createStakeTransaction()`: Generate a transaction to create + delegate a new stake account to the Helius validator.
 - `createUnstakeTransaction()`: Generate a transaction to deactivate a stake account.
@@ -319,11 +319,11 @@ await helius.tx.sendBundleWithSender(signedTxs, { mevProtect: true });
 
 Only a small fraction of stake is excluded, so the effect on landing rate is small; for the most latency-sensitive flows, measure with and without it first.
 
-[**Priority Fee API**](https://github.com/helius-labs/helius-sdk/blob/main/examples/EXAMPLES_OVERVIEW.md#helper-methods)
+[**Priority Fee API**](https://www.helius.dev/docs/api-reference/priority-fee/getpriorityfeeestimate)
 
 Estimate optimal priority fees for Solana transactions. Available on the `helius` namespace.
 
-- [`getPriorityFeeEstimate()`](https://github.com/helius-labs/helius-sdk/blob/main/examples/EXAMPLES_OVERVIEW.md#getpriorityfeeestimate): Returns an estimated priority fee based on a set of predefined priority levels (percentiles).
+- [`getPriorityFeeEstimate()`](https://www.helius.dev/docs/api-reference/priority-fee/getpriorityfeeestimate): Returns an estimated priority fee based on a set of predefined priority levels (percentiles).
 
 [**Parsed Events API**](https://www.helius.dev/docs/parsed-events)
 
@@ -371,11 +371,12 @@ Transform complex Solana transactions into human-readable data. Available on the
 
 Provides methods for setting up, editing, and managing webhooks, crucial for listening to on-chain Solana events (e.g., sales, listings, swaps) and triggering actions when these events happen. Available on the `helius.webhooks` namespace.
 
-- [`createWebhook()`](https://www.helius.dev/docs/api-reference/webhooks/create-webhook): Creates a new webhook with the provided request.
-- [`getWebhookByID()`](https://www.helius.dev/docs/api-reference/webhooks/get-webhook): Retrieves a single webhook by its ID.
-- [`getAllWebhooks()`](https://www.helius.dev/docs/api-reference/webhooks/get-all-webhooks): Retrieves a list of all webhooks.
-- [`updateWebhook()`](https://www.helius.dev/docs/api-reference/webhooks/update-webhook): Edits an existing webhook by its ID with the provided request.
-- [`deleteWebhook()`](https://www.helius.dev/docs/api-reference/webhooks/delete-webhook): Deletes a webhook by its ID.
+- [`create()`](https://www.helius.dev/docs/api-reference/webhooks/create-webhook): Creates a new webhook with the provided request.
+- [`get()`](https://www.helius.dev/docs/api-reference/webhooks/get-webhook): Retrieves a single webhook by its ID.
+- [`getAll()`](https://www.helius.dev/docs/api-reference/webhooks/get-all-webhooks): Retrieves a list of all webhooks.
+- [`update()`](https://www.helius.dev/docs/api-reference/webhooks/update-webhook): Edits an existing webhook by its ID with the provided request.
+- [`delete()`](https://www.helius.dev/docs/api-reference/webhooks/delete-webhook): Deletes a webhook by its ID.
+- [`toggle()`](https://www.helius.dev/docs/api-reference/webhooks/toggle-webhook): Enables or disables a webhook without deleting it.
 
 [**WebSockets**](https://www.helius.dev/docs/rpc/websocket)
 
@@ -495,9 +496,9 @@ client.close();
 
 > **Note:** The Pre Confirmations stream is served from the Gatekeeper endpoint (`wss://beta.helius-rpc.com/?api-key=<KEY>`). Despite the `beta` host name this is the production path. On Node 20, which has no global `WebSocket`, pass one from the `ws` package: `makePreconfWsClientForApiKey(apiKey, { WebSocket })`.
 
-[**ZK Compression**](https://github.com/helius-labs/helius-sdk/blob/main/examples/EXAMPLES_OVERVIEW.md#helper-methods)
+[**ZK Compression**](https://www.helius.dev/docs/api-reference/zk-compression/getcompressedaccount)
 
-Estimate optimal priority fees for Solana transactions. Available on the `helius.zk` namespace.
+Query compressed accounts, proofs, balances, and signatures. Available on the `helius.zk` namespace.
 
 - [`getSignaturesForAsset()`](https://www.helius.dev/docs/api-reference/das/getsignaturesforasset): Retrieves a complete chronological history of all transactions involving the provided compressed NFT (cNFT).
 - [`getCompressedAccount()`](https://www.helius.dev/docs/api-reference/zk-compression/getcompressedaccount): Returns the compressed account for the address or hash provided.
