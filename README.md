@@ -165,8 +165,6 @@ See [`examples/helius/kitRpc.ts`](examples/helius/kitRpc.ts), [`examples/helius/
 
 Agave 4.2 raises the maximum transaction size from 1,232 to 4,096 bytes ([SIMD-0296](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0296-larger-transactions.md)). That size is only available in the version 1 transaction format ([SIMD-0385](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md)). Legacy and v0 transactions are unaffected and remain the default.
 
-> **Not yet active:** Transaction v1 is not activated on any cluster as of this release. Until the SIMD-0296/0385 feature gate activates, `simulateTransaction` returns `UnsupportedVersion`, so building or sending a v1 smart transaction returns an error.
-
 Opt in by passing `version: 1`:
 
 ```typescript
