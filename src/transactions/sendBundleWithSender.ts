@@ -6,7 +6,12 @@ import {
 } from "@solana/kit";
 
 import { makePollTransactionConfirmation } from "./pollTransactionConfirmation.js";
-import { senderFastUrl, type SenderRegion, type SignedTx } from "./types.js";
+import {
+  requireSenderApiKey,
+  senderFastUrl,
+  type SenderAccess,
+  type SignedTx,
+} from "./types.js";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_POLL_MS = 2_000;
@@ -17,8 +22,6 @@ export type SignedBundleTransaction = SignedTx;
 
 /** Options for `sendBundleWithSender`. */
 export interface SendBundleOptions {
-  /** Sender region to route through. Defaults to `"Default"`. */
-  region?: SenderRegion;
   /**
    * Route away from validators statistically linked to sandwich attacks
    * ([MEV Protect](https://www.helius.dev/docs/sending-transactions/mev-protect)).
@@ -34,6 +37,8 @@ export interface SendBundleOptions {
 /** Internal dependencies for `sendBundleWithSender`. */
 export interface SendBundleDeps {
   raw: Rpc<SolanaRpcApi>;
+  /** Whether this client can use Sender, and the API key to send with. */
+  senderAccess: SenderAccess;
   /** Client-level MEV Protect default. */
   mevProtect?: boolean;
 }
@@ -48,7 +53,7 @@ export interface SendBundleDeps {
  * pathway-region header.
  *
  * Bundles are submitted to the Sender endpoint
- * (`https://sender.helius-rpc.com/fast` and regional hosts) with
+ * (`https://mainnet.helius-rpc.com/fast`, with the client's API key) with
  * `method: "sendBundle"` and `params: [[base64Tx, ...], { encoding: "base64" }]`.
  *
  * Landing is tracked via each transaction's **signature** (`getSignatureStatuses`),
@@ -57,7 +62,7 @@ export interface SendBundleDeps {
  * @returns the signatures of every transaction in the bundle, in submission order.
  */
 export const makeSendBundleWithSender = (deps: SendBundleDeps) => {
-  const { raw, mevProtect: mevDefault } = deps;
+  const { raw, mevProtect: mevDefault = false, senderAccess } = deps;
   const poll = makePollTransactionConfirmation(raw);
 
   const sendBundle = async (
@@ -65,11 +70,12 @@ export const makeSendBundleWithSender = (deps: SendBundleDeps) => {
     options: SendBundleOptions = {}
   ): Promise<string[]> => {
     const {
-      region = "Default",
       mevProtect = mevDefault,
       pollTimeoutMs = DEFAULT_TIMEOUT_MS,
       pollIntervalMs = DEFAULT_POLL_MS,
     } = options;
+
+    const apiKey = requireSenderApiKey(senderAccess);
 
     if (transactions.length === 0) {
       throw new Error("Bundle must contain at least one transaction");
@@ -88,16 +94,19 @@ export const makeSendBundleWithSender = (deps: SendBundleDeps) => {
     );
 
     // Bundles always go through Sender Max — no `?swqos_only=true`.
-    const res = await fetch(senderFastUrl(region, { mevProtect }), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: Date.now().toString(),
-        method: "sendBundle",
-        params: [encoded, { encoding: "base64" }],
-      }),
-    });
+    const res = await fetch(
+      senderFastUrl({ apiKey, swqosOnly: false, mevProtect }),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: Date.now().toString(),
+          method: "sendBundle",
+          params: [encoded, { encoding: "base64" }],
+        }),
+      }
+    );
 
     if (!res.ok) {
       const text = await res.text();

@@ -1,5 +1,9 @@
 import { makeSendBundleWithSender } from "../sendBundleWithSender.js";
 import { makeTxHelpersLazy } from "../client.js";
+import { resolveSenderAccess } from "../types.js";
+
+const KEY = "test-key";
+const senderAccess = resolveSenderAccess(KEY, "mainnet");
 
 const mockPoll = jest.fn();
 
@@ -48,10 +52,13 @@ describe("makeSendBundleWithSender", () => {
       });
     });
 
-    const { sendBundle } = makeSendBundleWithSender({ raw: dummyRpc });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess,
+    });
     const txs = [fakeTx("a", 100n), fakeTx("b", 90n)];
 
-    const sigs = await sendBundle(txs, { region: "US_EAST" });
+    const sigs = await sendBundle(txs);
 
     // Correct JSON-RPC shape: [[base64Tx, ...], { encoding: "base64" }]
     expect(captured.method).toBe("sendBundle");
@@ -59,9 +66,10 @@ describe("makeSendBundleWithSender", () => {
       ["B64:a", "B64:b"],
       { encoding: "base64" },
     ]);
-    // Endpoint is the regional /fast host (Sender Max — no swqos_only).
-    expect((g.fetch as jest.Mock).mock.calls[0][0]).toContain("/fast");
-    expect((g.fetch as jest.Mock).mock.calls[0][0]).not.toContain("swqos_only");
+    // Endpoint is the gateway's /fast with the key (Sender Max — no swqos_only).
+    expect((g.fetch as jest.Mock).mock.calls[0][0]).toBe(
+      `https://mainnet.helius-rpc.com/fast?api-key=${KEY}`
+    );
 
     // Returns signatures and polls each by signature with the min lastValidBlockHeight.
     expect(sigs).toEqual(["SIG:a", "SIG:b"]);
@@ -94,13 +102,14 @@ describe("makeSendBundleWithSender", () => {
       const { sendBundle } = makeSendBundleWithSender({
         raw: dummyRpc,
         mevProtect: clientDefault,
+        senderAccess,
       });
       await sendBundle([fakeTx("a", 100n)], { mevProtect: perCall });
 
       expect((g.fetch as jest.Mock).mock.calls[0][0]).toBe(
         expected
-          ? "https://sender.helius-rpc.com/fast?mev-protect=true"
-          : "https://sender.helius-rpc.com/fast"
+          ? `https://mainnet.helius-rpc.com/fast?mev-protect=true&api-key=${KEY}`
+          : `https://mainnet.helius-rpc.com/fast?api-key=${KEY}`
       );
     }
   );
@@ -111,21 +120,50 @@ describe("makeSendBundleWithSender", () => {
       json: () => Promise.resolve({ result: "bundleId" }),
     });
 
-    const tx = makeTxHelpersLazy(dummyRpc, jest.fn(), undefined, true);
+    const tx = makeTxHelpersLazy(
+      dummyRpc,
+      jest.fn(),
+      senderAccess,
+      undefined,
+      true
+    );
     await tx.sendBundleWithSender([fakeTx("a", 100n)]);
 
     expect((g.fetch as jest.Mock).mock.calls[0][0]).toBe(
-      "https://sender.helius-rpc.com/fast?mev-protect=true"
+      `https://mainnet.helius-rpc.com/fast?mev-protect=true&api-key=${KEY}`
     );
   });
 
+  it.each([
+    ["no API key", undefined, "mainnet", /API key is required to use Sender/],
+    ["a devnet client", KEY, "devnet", /available only on mainnet/],
+  ] as const)(
+    "rejects without sending for %s",
+    async (_label, apiKey, network, message) => {
+      g.fetch = jest.fn();
+      const { sendBundle } = makeSendBundleWithSender({
+        raw: dummyRpc,
+        senderAccess: resolveSenderAccess(apiKey, network),
+      });
+
+      await expect(sendBundle([fakeTx("a", 100n)])).rejects.toThrow(message);
+      expect(g.fetch).not.toHaveBeenCalled();
+    }
+  );
+
   it("rejects an empty bundle", async () => {
-    const { sendBundle } = makeSendBundleWithSender({ raw: dummyRpc });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess,
+    });
     await expect(sendBundle([])).rejects.toThrow(/at least one transaction/i);
   });
 
   it("rejects more than 5 transactions", async () => {
-    const { sendBundle } = makeSendBundleWithSender({ raw: dummyRpc });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess,
+    });
     const txs = [1, 2, 3, 4, 5, 6].map((n) => fakeTx(String(n)));
     await expect(sendBundle(txs)).rejects.toThrow(/at most 5/i);
   });
@@ -136,7 +174,10 @@ describe("makeSendBundleWithSender", () => {
       status: 500,
       text: () => Promise.resolve("Internal error"),
     });
-    const { sendBundle } = makeSendBundleWithSender({ raw: dummyRpc });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess,
+    });
     await expect(sendBundle([fakeTx("a")])).rejects.toThrow(/Internal error/);
   });
 
@@ -145,7 +186,10 @@ describe("makeSendBundleWithSender", () => {
       ok: true,
       json: () => Promise.resolve({ error: { message: "bad bundle" } }),
     });
-    const { sendBundle } = makeSendBundleWithSender({ raw: dummyRpc });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess,
+    });
     await expect(sendBundle([fakeTx("a")])).rejects.toThrow(/bad bundle/);
   });
 });

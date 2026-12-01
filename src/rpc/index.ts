@@ -605,7 +605,8 @@ export const createHelius = ({
   );
 
   defineLazyNamespace<HeliusClient, TxHelpersLazy>(client, "tx", async () => {
-    const { makeTxHelpersLazy } = await import("../transactions/index.js");
+    const { makeTxHelpersLazy, resolveSenderAccess } =
+      await import("../transactions/index.js");
     const { makeGetPriorityFeeEstimate } =
       await import("./methods/getPriorityFeeEstimate.js");
     const getPriorityFeeEstimate = makeGetPriorityFeeEstimate(call);
@@ -613,6 +614,7 @@ export const createHelius = ({
     return makeTxHelpersLazy(
       baseRpc,
       getPriorityFeeEstimate,
+      resolveSenderAccess(apiKey, resolvedNetwork),
       await getRpcSubscriptions(),
       mevProtect
     );

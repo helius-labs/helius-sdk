@@ -30,7 +30,7 @@ export type HeliusRpcAccess = {
 
 /** Options for creating a Helius RPC client. */
 export interface HeliusRpcOptions {
-  /** Helius API key. Required for webhooks, Parsed Events, enhanced transactions, the Wallet API, and the Admin API. */
+  /** Helius API key. Required for Sender, webhooks, Parsed Events, enhanced transactions, the Wallet API, and the Admin API. */
   apiKey?: string;
   /** Solana network to connect to. Defaults to `"mainnet"`. */
   network?: "mainnet" | "devnet";

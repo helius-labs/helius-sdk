@@ -44,7 +44,6 @@ const txs = await helius.getTransactionsForAddress([
 const sig = await helius.tx.sendTransactionWithSender({
   instructions: [transferInstruction],
   signers: [walletSigner],
-  region: "US_EAST",  // Default, US_SLC, US_EAST, EU_WEST, EU_CENTRAL, EU_NORTH, AP_SINGAPORE, AP_TOKYO
 });
 ```
 
@@ -52,7 +51,7 @@ const sig = await helius.tx.sendTransactionWithSender({
 
 ```typescript
 const helius = createHelius({
-  apiKey: "your-api-key",       // Required for webhooks, parsed events, wallet API
+  apiKey: "your-api-key",       // Required for Sender, webhooks, parsed events, wallet API
   network: "mainnet",           // "mainnet" (default) or "devnet"
   baseUrl: "https://custom..",  // Override RPC URL (optional)
   rebateAddress: "wallet",      // Wallet for RPC rebates (optional)
@@ -166,13 +165,14 @@ For time-sensitive transactions (arbitrage, sniping, liquidations), reliability,
 const sig = await helius.tx.sendTransactionWithSender({
   instructions: [yourInstruction],
   signers: [walletSigner],
-  region: "US_EAST",          // Default, US_SLC, US_EAST, EU_WEST, EU_CENTRAL, EU_NORTH, AP_SINGAPORE, AP_TOKYO
   swqosOnly: true,            // Route through SWQOS only
   mevProtect: true,           // Avoid sandwich-linked validators (defaults to the client's mevProtect)
   pollTimeoutMs: 60_000,
   pollIntervalMs: 2_000,
 });
 ```
+
+Sender needs a mainnet client with an API key: it sends to `https://mainnet.helius-rpc.com/fast` (`?swqos_only=true` for SWQOS-only) with the client's key. On a devnet client, or one without `apiKey`, the Sender helpers throw before building anything. There are no regions to choose.
 
 For swaps and other trades that can be sandwiched, enable MEV Protect: `createHelius({ apiKey, mevProtect: true })` covers every send through the client, or pass `mevProtect` per call to `sendTransactionWithSender` / `sendBundleWithSender`.
 
@@ -438,7 +438,7 @@ helius.getPriorityFeeEstimate({ accountKeys, options })     // Fee estimates
 ```typescript
 helius.tx.sendSmartTransaction({ instructions, signers })   // Auto-optimized send
 helius.tx.createSmartTransaction({ instructions, signers }) // Build without sending
-helius.tx.sendTransactionWithSender({ ..., region })        // Helius Sender (low latency)
+helius.tx.sendTransactionWithSender({ instructions, signers }) // Helius Sender (low latency; mainnet, needs apiKey)
 ```
 
 ### Parsed Events (replaces Enhanced Transactions)

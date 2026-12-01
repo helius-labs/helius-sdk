@@ -12,6 +12,7 @@ import {
   SendTransactionFn,
   SendTransactionWithSenderFn,
   type BroadcastTransactionFn,
+  type SenderAccess,
   type CreateSmartTransactionFn,
   type PollTransactionConfirmationFn,
   type SendSmartTransactionFn,
@@ -66,6 +67,8 @@ export interface TxHelpersLazy {
 export const makeTxHelpersLazy = (
   rpc: Rpc<SolanaRpcApi>,
   getPriorityFeeEstimate: GetPriorityFeeEstimateFn,
+  /** Whether the Sender helpers can send, from `resolveSenderAccess`. */
+  senderAccess: SenderAccess,
   rpcSubscriptions?: RpcSubscriptions<SolanaRpcSubscriptionsApi>,
   /** Client-level MEV Protect default for the Sender helpers. */
   mevProtect?: boolean
@@ -95,11 +98,13 @@ export const makeTxHelpersLazy = (
     raw: rpc,
     createSmartTransactionWithTip,
     mevProtect,
+    senderAccess,
   });
 
   const { sendBundle: sendBundleWithSender } = makeSendBundleWithSender({
     raw: rpc,
     mevProtect,
+    senderAccess,
   });
 
   const { send: sendTransaction } = makeSendTransaction(rpc);
