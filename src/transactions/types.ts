@@ -238,56 +238,121 @@ export type BroadcastTransactionFn = (
 ) => Promise<string>;
 
 /**
- * Regional Helius Sender endpoints for low-latency transaction submission.
- *
- * `Default` uses HTTPS and is suitable for frontend/browser applications.
- * All other regions use HTTP and are intended for server-side use.
+ * The Helius Sender endpoint. Sender Max and SWQOS-only both send to `/fast`;
+ * SWQOS-only adds `swqos_only=true`. An API key is required.
  */
-export const SENDER_ENDPOINTS = {
-  /** Global HTTPS endpoint — suitable for frontend applications. */
-  Default: "https://sender.helius-rpc.com",
-  /** Salt Lake City, USA. */
-  US_SLC: "http://slc-sender.helius-rpc.com",
-  /** Newark, USA. */
-  US_EAST: "http://ewr-sender.helius-rpc.com",
-  /** London, UK. */
-  EU_WEST: "http://lon-sender.helius-rpc.com",
-  /** Frankfurt, Germany. */
-  EU_CENTRAL: "http://fra-sender.helius-rpc.com",
-  /** Amsterdam, Netherlands. */
-  EU_NORTH: "http://ams-sender.helius-rpc.com",
-  /** Singapore. */
-  AP_SINGAPORE: "http://sg-sender.helius-rpc.com",
-  /** Tokyo, Japan. */
-  AP_TOKYO: "http://tyo-sender.helius-rpc.com",
-} as const;
+export const SENDER_FAST_URL = "https://mainnet.helius-rpc.com/fast";
 
-/** A region key for the Helius sender infrastructure. */
-export type SenderRegion = keyof typeof SENDER_ENDPOINTS;
+/** Thrown when a Sender helper runs on a client without an API key or `senderUrl`. */
+export const SENDER_API_KEY_REQUIRED_MESSAGE =
+  "An API key is required to use Sender. Provide apiKey in createHelius() options, or a senderUrl that adds it.";
 
-/** Query options for a Sender `/fast` URL. */
-export interface SenderUrlOptions {
-  /** Route only through SWQOS-only mode (`swqos_only=true`). */
-  swqosOnly?: boolean;
-  /** Opt in to MEV Protect (`mev-protect=true`). */
-  mevProtect?: boolean;
+/** Thrown when a Sender helper runs on a devnet client. */
+export const SENDER_MAINNET_ONLY_MESSAGE =
+  'Sender is available only on mainnet. Create the client with network: "mainnet" to use Sender.';
+
+/** Thrown when `makeTxHelpersLazy` was called without `senderAccess`. */
+export const SENDER_ACCESS_NOT_PROVIDED_MESSAGE =
+  "Sender access was not provided. Pass resolveSenderAccess(apiKey, network) as makeTxHelpersLazy's last argument.";
+
+/** Where a Sender helper sends, and the key it sends with. */
+export interface SenderTarget {
+  /** Helius API key, sent as `api-key`. Required unless `url` is set. */
+  apiKey?: string;
+  /** URL to POST to instead of `SENDER_FAST_URL`, e.g. a proxy that adds the key. */
+  url?: string;
 }
 
-/** Build the `/fast` endpoint URL for a sender region. */
-export const senderFastUrl = (
-  region: SenderRegion,
-  { swqosOnly, mevProtect }: SenderUrlOptions = {}
-) => {
-  const query = [
-    swqosOnly && "swqos_only=true",
-    mevProtect && "mev-protect=true",
-  ].filter(Boolean);
-  return `${SENDER_ENDPOINTS[region]}/fast${query.length ? `?${query.join("&")}` : ""}`;
+/** Options for a Sender URL. */
+export interface SenderUrlOptions extends SenderTarget {
+  /** Route only through SWQOS-only mode (`swqos_only=true`). */
+  swqosOnly: boolean;
+  /** Opt in to MEV Protect (`mev-protect=true`). */
+  mevProtect: boolean;
+}
+
+/**
+ * Build the Sender URL: `url` (default `SENDER_FAST_URL`, keeping its own
+ * query string) plus `swqos_only=true` for SWQOS-only, `mev-protect=true`, and
+ * `api-key` when there is a key. Throws without a key or a `url`.
+ */
+export const senderFastUrl = ({
+  apiKey,
+  url,
+  swqosOnly,
+  mevProtect,
+}: SenderUrlOptions): string => {
+  if (!url && !apiKey?.trim()) {
+    throw new Error(SENDER_API_KEY_REQUIRED_MESSAGE);
+  }
+  const target = new URL(url || SENDER_FAST_URL);
+  if (swqosOnly) target.searchParams.set("swqos_only", "true");
+  if (mevProtect) target.searchParams.set("mev-protect", "true");
+  if (apiKey?.trim()) target.searchParams.set("api-key", apiKey);
+  return target.toString();
 };
 
-/** Build the `/ping` endpoint URL for a sender region. GET this URL to keep the connection warm. */
-export const senderPingUrl = (region: SenderRegion) =>
-  `${SENDER_ENDPOINTS[region]}/ping`;
+/**
+ * Whether this client can send through Sender. Resolved once by
+ * `createHelius`; the Sender helpers throw `reason` when called on an
+ * unavailable client, so clients that never use Sender are unaffected.
+ */
+export type SenderAccess =
+  | ({ status: "available" } & SenderTarget)
+  | { status: "unavailable"; reason: string };
+
+/**
+ * `makeTxHelpersLazy`'s default when called without `senderAccess`, its last
+ * argument (last so 4.x callers keep their argument positions). The Sender
+ * helpers then throw `SENDER_ACCESS_NOT_PROVIDED_MESSAGE`.
+ */
+export const SENDER_ACCESS_NOT_PROVIDED: SenderAccess = {
+  status: "unavailable",
+  reason: SENDER_ACCESS_NOT_PROVIDED_MESSAGE,
+};
+
+/** Throws the reason Sender is unavailable, or returns where to send and with which key. */
+export const requireSenderTarget = (access: SenderAccess): SenderTarget => {
+  if (access.status === "unavailable") throw new Error(access.reason);
+  return { apiKey: access.apiKey, url: access.url };
+};
+
+/**
+ * Decide whether a client can use Sender. Sender is mainnet-only and needs an
+ * API key, unless `senderUrl` is set: then Sender goes there (a proxy can add
+ * the key) and the key is sent only if the client has one.
+ *
+ * `network` is the network the client's endpoint resolves to: `null` for a
+ * non-Helius `baseUrl`, which is allowed because Sender never goes to
+ * `baseUrl`. `requestedNetwork` is the client's `network` option; `"devnet"`
+ * there also blocks Sender, so a devnet client behind a custom `baseUrl`
+ * doesn't send devnet transactions to mainnet.
+ */
+export const resolveSenderAccess = (
+  apiKey: string | undefined,
+  network: "mainnet" | "devnet" | null,
+  requestedNetwork?: "mainnet" | "devnet",
+  senderUrl?: string
+): SenderAccess => {
+  if (network === "devnet" || requestedNetwork === "devnet") {
+    return { status: "unavailable", reason: SENDER_MAINNET_ONLY_MESSAGE };
+  }
+  if (senderUrl) {
+    try {
+      new URL(senderUrl);
+    } catch {
+      return {
+        status: "unavailable",
+        reason: `Invalid senderUrl: ${senderUrl}`,
+      };
+    }
+    return { status: "available", apiKey, url: senderUrl };
+  }
+  if (apiKey === undefined || apiKey.trim() === "") {
+    return { status: "unavailable", reason: SENDER_API_KEY_REQUIRED_MESSAGE };
+  }
+  return { status: "available", apiKey };
+};
 
 /** Input for `createSmartTransactionWithTip` — adds a Sender tip instruction. */
 export interface CreateSmartTxWithTipInput extends CreateSmartTxInput {
@@ -302,8 +367,6 @@ export type CreateSmartTransactionWithTipFn = (
 
 /** Options for `sendTransactionWithSender` — route through Helius sender infra. */
 export interface SendViaSenderOptions {
-  /** Sender region to route through. */
-  region: SenderRegion;
   /** Route only through SWQOS-only mode (lower 0.000005 SOL minimum tip). */
   swqosOnly?: boolean;
   /**
@@ -343,6 +406,8 @@ export type SendTransactionWithSenderFn = (
 /** Internal dependencies for `sendTransactionWithSender`. */
 export interface SendSmartTxSenderDeps {
   raw: Rpc<SolanaRpcApi>;
+  /** Whether this client can use Sender, and the API key to send with. */
+  senderAccess: SenderAccess;
   /** Client-level MEV Protect default. */
   mevProtect?: boolean;
   createSmartTransactionWithTip: (

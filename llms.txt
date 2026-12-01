@@ -113,7 +113,8 @@ Build, optimize, and send transactions with ultra-low latency via Helius Sender.
 
 ```typescript
 // Helius Sender: Ultra-low latency transaction submission
-// Multi-region routing to validators and Jito infrastructure
+// Mainnet only; sends to https://mainnet.helius-rpc.com/fast with the client's apiKey,
+// or to createHelius({ senderUrl }) (e.g. a proxy that adds api-key; apiKey then optional)
 const signature = await helius.tx.sendTransactionWithSender({
   instructions: [transferInstruction],
   signers: [walletSigner],
@@ -121,7 +122,6 @@ const signature = await helius.tx.sendTransactionWithSender({
   minUnits: 1_000,
   bufferPct: 0.1,
   // Sender-specific options
-  region: "US_EAST",              // US_EAST, US_WEST, EU, ASIA
   swqosOnly: true,                // Route only through SWQOS infra
   mevProtect: true,               // Avoid sandwich-linked validators (or set on createHelius)
   pollTimeoutMs: 60_000,

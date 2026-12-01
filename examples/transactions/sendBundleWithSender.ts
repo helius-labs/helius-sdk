@@ -62,7 +62,6 @@ import bs58 from "bs58";
     ];
 
     const signatures = await helius.tx.sendBundleWithSender(bundle, {
-      region: "US_EAST",
       pollTimeoutMs: 60_000,
       pollIntervalMs: 2_000,
     });

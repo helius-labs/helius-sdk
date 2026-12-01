@@ -3,6 +3,7 @@ import { makePollTransactionConfirmation } from "./pollTransactionConfirmation.j
 import {
   MIN_TIP_LAMPORTS_MAX,
   MIN_TIP_LAMPORTS_SWQOS,
+  requireSenderTarget,
   type SendTransactionWithSenderFn,
   type SendSmartTxSenderDeps,
 } from "./types.js";
@@ -13,11 +14,15 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_POLL_MS = 2_000;
 
 export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
-  const { raw, createSmartTransactionWithTip, mevProtect: mevDefault } = deps;
+  const {
+    raw,
+    createSmartTransactionWithTip,
+    mevProtect: mevDefault = false,
+    senderAccess,
+  } = deps;
   const poll = makePollTransactionConfirmation(raw);
 
   const send: SendTransactionWithSenderFn = async ({
-    region,
     swqosOnly = false,
     mevProtect = mevDefault,
     skipPreflight = true,
@@ -27,7 +32,9 @@ export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
     maxTipLamports,
     ...builderArgs
   }) => {
-    if (!region) throw new Error("Sender region must be specified");
+    // Before building or signing anything: a client that can't use Sender
+    // must not spend a priority-fee estimate or a blockhash on the attempt.
+    const target = requireSenderTarget(senderAccess);
 
     let tipLamports =
       tipAmount != null
@@ -45,13 +52,12 @@ export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
       tipAmount: Number(tipLamports),
     });
 
-    const sig = await sendViaSender(
-      getBase64EncodedWireTransaction(signed),
-      region,
+    const sig = await sendViaSender(getBase64EncodedWireTransaction(signed), {
+      ...target,
       swqosOnly,
       skipPreflight,
-      mevProtect
-    );
+      mevProtect,
+    });
 
     await poll(sig, {
       timeout: pollTimeoutMs,

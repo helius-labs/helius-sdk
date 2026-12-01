@@ -18,6 +18,7 @@ jest.mock("@solana/kit", () => {
 });
 
 jest.mock("../../transactions/index.js", () => ({
+  ...jest.requireActual("../../transactions/index.js"),
   makeTxHelpersLazy: jest.fn(() => ({ sendSmartTransaction: jest.fn() })),
 }));
 
@@ -74,6 +75,7 @@ describe("createHelius getKitRpcSubscriptions", () => {
       {} as Parameters<typeof helius.tx.sendSmartTransaction>[0]
     );
 
+    // (rpc, getPriorityFeeEstimate, rpcSubscriptions, mevProtect, senderAccess)
     expect(txHelpers.mock.calls[0][2]).toBe(subs);
     expect(createSubs).toHaveBeenCalledTimes(1);
   });

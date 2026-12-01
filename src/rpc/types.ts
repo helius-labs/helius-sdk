@@ -30,7 +30,7 @@ export type HeliusRpcAccess = {
 
 /** Options for creating a Helius RPC client. */
 export interface HeliusRpcOptions {
-  /** Helius API key. Required for webhooks, Parsed Events, enhanced transactions, the Wallet API, and the Admin API. */
+  /** Helius API key. Required for Sender, webhooks, Parsed Events, enhanced transactions, the Wallet API, and the Admin API. */
   apiKey?: string;
   /** Solana network to connect to. Defaults to `"mainnet"`. */
   network?: "mainnet" | "devnet";
@@ -65,6 +65,17 @@ export interface HeliusRpcOptions {
    * `signal`s work alongside it.
    */
   parsedEventsTimeoutMs?: number;
+  /**
+   * Full URL the Sender helpers (`tx.sendTransactionWithSender`,
+   * `tx.sendBundleWithSender`) POST to instead of
+   * `https://mainnet.helius-rpc.com/fast`, such as your own proxy. With it,
+   * `apiKey` is optional: leave it out and have the proxy add `api-key`
+   * server-side, so browser apps never ship the key. If `apiKey` is set, it is
+   * still appended. `swqos_only` and `mev-protect` are appended either way,
+   * beside the URL's own query string. Sender stays mainnet-only: a devnet
+   * `network` or `baseUrl` still makes the Sender helpers throw.
+   */
+  senderUrl?: string;
   /**
    * Augment or replace the default RPC transport. Receives the SDK's fully
    * configured transport (Helius URL with API key, SDK headers, request-id

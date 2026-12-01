@@ -259,6 +259,7 @@ export const createHelius = ({
   transport: transportHook,
   parsedEventsUrl,
   parsedEventsTimeoutMs,
+  senderUrl,
 }: HeliusRpcOptions): HeliusClient => {
   const urlOptions = { baseUrl, network, apiKey, rebateAddress };
   const url = buildRpcUrl({ ...urlOptions, mevProtect });
@@ -605,7 +606,8 @@ export const createHelius = ({
   );
 
   defineLazyNamespace<HeliusClient, TxHelpersLazy>(client, "tx", async () => {
-    const { makeTxHelpersLazy } = await import("../transactions/index.js");
+    const { makeTxHelpersLazy, resolveSenderAccess } =
+      await import("../transactions/index.js");
     const { makeGetPriorityFeeEstimate } =
       await import("./methods/getPriorityFeeEstimate.js");
     const getPriorityFeeEstimate = makeGetPriorityFeeEstimate(call);
@@ -614,7 +616,8 @@ export const createHelius = ({
       baseRpc,
       getPriorityFeeEstimate,
       await getRpcSubscriptions(),
-      mevProtect
+      mevProtect,
+      resolveSenderAccess(apiKey, resolvedNetwork, network, senderUrl)
     );
   });
 

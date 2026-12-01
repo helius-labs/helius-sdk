@@ -1,24 +1,26 @@
 import { Signature, signature } from "@solana/kit";
-import { SenderRegion, senderFastUrl } from "./types.js";
+import { senderFastUrl, type SenderUrlOptions } from "./types.js";
+
+/** Options for `sendViaSender`. */
+export interface SendViaSenderRequest extends SenderUrlOptions {
+  skipPreflight: boolean;
+}
 
 /**
- * POST a base‑64 transaction to the chosen Sender region.
+ * POST a base‑64 transaction to Sender (`SENDER_FAST_URL`, or `url`).
  *
  * `skipPreflight` is a caller-controlled passthrough (Sender no longer requires
- * it to be `true`); it defaults to `true` for backward compatibility. `maxRetries`
- * is fixed at 0. `mevProtect` adds `mev-protect=true` to route away from
- * validators linked to sandwich attacks.
+ * it to be `true`); `sendTransactionWithSender` defaults it to `true`.
+ * `maxRetries` is fixed at 0. `mevProtect` adds `mev-protect=true` to route
+ * away from validators linked to sandwich attacks.
  *
  * Returns the transaction signature
  */
 export const sendViaSender = async (
   tx64: string,
-  region: SenderRegion = "Default",
-  swqosOnly: boolean = false,
-  skipPreflight: boolean = true,
-  mevProtect?: boolean
+  { skipPreflight, ...urlOptions }: SendViaSenderRequest
 ): Promise<Signature> => {
-  const res = await fetch(senderFastUrl(region, { swqosOnly, mevProtect }), {
+  const res = await fetch(senderFastUrl(urlOptions), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -30,7 +30,6 @@ import bs58 from "bs58";
       // priorityFeeCap: 80_000,         // Optional lamports/CU ceiling
 
       // Sender-specific options
-      region: "US_EAST",
       swqosOnly: true, // Route only through SWQOS infra
       mevProtect: true, // Route away from sandwich-linked validators (or set on createHelius)
       // tipAmount: 500_000,               // Optional lamport tip override

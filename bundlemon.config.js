@@ -157,9 +157,12 @@ export default {
     {
       // Opt out of the default 15% growth ratchet: Sender Max pricing adds
       // MIN_TIP_LAMPORTS_MAX + deprecated MIN_TIP_LAMPORTS_DUAL alias and the
-      // corrected SWQOS floor. Absolute cap still gates unbounded growth.
+      // corrected SWQOS floor. Bumped from 2.5KB for the Sender gateway
+      // (~2.56KB): resolveSenderAccess (mainnet-only, API key or senderUrl),
+      // the URL builder for the gateway or a senderUrl proxy, and their error
+      // messages. Absolute cap still gates unbounded growth.
       path: 'dist/esm/transactions/types.js',
-      maxSize: '2.5kb',
+      maxSize: '2.75kb',
     },
     {
       // Opt out of the default 15% growth ratchet: determineTipSol now branches

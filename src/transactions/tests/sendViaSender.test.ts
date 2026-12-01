@@ -9,6 +9,13 @@ jest.mock("@solana/kit", () => {
 const g = global as any;
 const mockSignature = toSignature as jest.MockedFunction<typeof toSignature>;
 const tx64 = "dGVzdA==";
+const KEY = "test-key";
+const request = {
+  apiKey: KEY,
+  swqosOnly: false,
+  skipPreflight: true,
+  mevProtect: false,
+};
 
 describe("sendViaSender Tests", () => {
   afterEach(jest.resetAllMocks);
@@ -19,7 +26,7 @@ describe("sendViaSender Tests", () => {
       json: () => Promise.resolve("abc123"),
     });
 
-    const sig = await sendViaSender(tx64, "Default", false);
+    const sig = await sendViaSender(tx64, request);
     expect(mockSignature).toHaveBeenCalledWith("abc123");
     expect(sig).toBe("SIG:abc123");
   });
@@ -30,7 +37,7 @@ describe("sendViaSender Tests", () => {
       json: () => Promise.resolve({ result: "xyz789" }),
     });
 
-    await sendViaSender(tx64, "EU_WEST", true);
+    await sendViaSender(tx64, { ...request, swqosOnly: true });
     expect(mockSignature).toHaveBeenCalledWith("xyz789");
   });
 
@@ -42,28 +49,64 @@ describe("sendViaSender Tests", () => {
       json: () => Promise.resolve({}),
     });
 
-    await expect(sendViaSender(tx64)).rejects.toThrow(/Internal error/);
+    await expect(sendViaSender(tx64, request)).rejects.toThrow(
+      /Internal error/
+    );
   });
 
   it.each([
-    [false, false, "https://sender.helius-rpc.com/fast"],
-    [true, false, "https://sender.helius-rpc.com/fast?swqos_only=true"],
-    [false, true, "https://sender.helius-rpc.com/fast?mev-protect=true"],
+    [false, false, `https://mainnet.helius-rpc.com/fast?api-key=${KEY}`],
+    [
+      true,
+      false,
+      `https://mainnet.helius-rpc.com/fast?swqos_only=true&api-key=${KEY}`,
+    ],
+    [
+      false,
+      true,
+      `https://mainnet.helius-rpc.com/fast?mev-protect=true&api-key=${KEY}`,
+    ],
     [
       true,
       true,
-      "https://sender.helius-rpc.com/fast?swqos_only=true&mev-protect=true",
+      `https://mainnet.helius-rpc.com/fast?swqos_only=true&mev-protect=true&api-key=${KEY}`,
     ],
   ])(
-    "Builds the Sender URL (swqosOnly=%s, mevProtect=%s)",
+    "Builds the gateway Sender URL (swqosOnly=%s, mevProtect=%s)",
     async (swqosOnly, mevProtect, expected) => {
       g.fetch = jest.fn().mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({ result: "sig" }),
       });
 
-      await sendViaSender(tx64, "Default", swqosOnly, true, mevProtect);
+      await sendViaSender(tx64, { ...request, swqosOnly, mevProtect });
       expect(g.fetch.mock.calls[0][0]).toBe(expected);
+    }
+  );
+
+  it("Passes skipPreflight through and fixes maxRetries at 0", async () => {
+    g.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ result: "sig" }),
+    });
+
+    await sendViaSender(tx64, { ...request, skipPreflight: false });
+    const body = JSON.parse(g.fetch.mock.calls[0][1].body);
+    expect(body.params).toEqual([
+      tx64,
+      { encoding: "base64", skipPreflight: false, maxRetries: 0 },
+    ]);
+  });
+
+  it.each(["", "   "])(
+    "Refuses to send without an API key (%j)",
+    async (apiKey) => {
+      g.fetch = jest.fn();
+
+      await expect(sendViaSender(tx64, { ...request, apiKey })).rejects.toThrow(
+        /API key is required to use Sender/
+      );
+      expect(g.fetch).not.toHaveBeenCalled();
     }
   );
 });
