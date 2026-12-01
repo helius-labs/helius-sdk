@@ -243,18 +243,28 @@ export type BroadcastTransactionFn = (
  */
 export const SENDER_FAST_URL = "https://mainnet.helius-rpc.com/fast";
 
-/** Thrown when a Sender helper runs on a client without an API key. */
+/** Thrown when a Sender helper runs on a client without an API key or `senderUrl`. */
 export const SENDER_API_KEY_REQUIRED_MESSAGE =
-  "An API key is required to use Sender. Provide apiKey in createHelius() options.";
+  "An API key is required to use Sender. Provide apiKey in createHelius() options, or a senderUrl that adds it.";
 
 /** Thrown when a Sender helper runs on a devnet client. */
 export const SENDER_MAINNET_ONLY_MESSAGE =
   'Sender is available only on mainnet. Create the client with network: "mainnet" to use Sender.';
 
-/** Query options for a Sender `/fast` URL. */
-export interface SenderUrlOptions {
-  /** Helius API key. The endpoint rejects requests without one. */
-  apiKey: string;
+/** Thrown when `makeTxHelpersLazy` was called without `senderAccess`. */
+export const SENDER_ACCESS_NOT_PROVIDED_MESSAGE =
+  "Sender access was not provided. Pass resolveSenderAccess(apiKey, network) as makeTxHelpersLazy's last argument.";
+
+/** Where a Sender helper sends, and the key it sends with. */
+export interface SenderTarget {
+  /** Helius API key, sent as `api-key`. Required unless `url` is set. */
+  apiKey?: string;
+  /** URL to POST to instead of `SENDER_FAST_URL`, e.g. a proxy that adds the key. */
+  url?: string;
+}
+
+/** Options for a Sender URL. */
+export interface SenderUrlOptions extends SenderTarget {
   /** Route only through SWQOS-only mode (`swqos_only=true`). */
   swqosOnly: boolean;
   /** Opt in to MEV Protect (`mev-protect=true`). */
@@ -262,22 +272,24 @@ export interface SenderUrlOptions {
 }
 
 /**
- * Build the Sender `/fast` URL: `?swqos_only=true` for SWQOS-only, nothing for
- * Sender Max, then `mev-protect=true` and `api-key`. Throws on an empty key.
+ * Build the Sender URL: `url` (default `SENDER_FAST_URL`, keeping its own
+ * query string) plus `swqos_only=true` for SWQOS-only, `mev-protect=true`, and
+ * `api-key` when there is a key. Throws without a key or a `url`.
  */
 export const senderFastUrl = ({
   apiKey,
+  url,
   swqosOnly,
   mevProtect,
 }: SenderUrlOptions): string => {
-  if (apiKey.trim() === "") {
+  if (!url && !apiKey?.trim()) {
     throw new Error(SENDER_API_KEY_REQUIRED_MESSAGE);
   }
-  const url = new URL(SENDER_FAST_URL);
-  if (swqosOnly) url.searchParams.set("swqos_only", "true");
-  if (mevProtect) url.searchParams.set("mev-protect", "true");
-  url.searchParams.set("api-key", apiKey);
-  return url.toString();
+  const target = new URL(url || SENDER_FAST_URL);
+  if (swqosOnly) target.searchParams.set("swqos_only", "true");
+  if (mevProtect) target.searchParams.set("mev-protect", "true");
+  if (apiKey?.trim()) target.searchParams.set("api-key", apiKey);
+  return target.toString();
 };
 
 /**
@@ -286,26 +298,55 @@ export const senderFastUrl = ({
  * unavailable client, so clients that never use Sender are unaffected.
  */
 export type SenderAccess =
-  | { status: "available"; apiKey: string }
+  | ({ status: "available" } & SenderTarget)
   | { status: "unavailable"; reason: string };
 
-/** Throws the reason Sender is unavailable, or returns the API key to send with. */
-export const requireSenderApiKey = (access: SenderAccess): string => {
+/**
+ * `makeTxHelpersLazy`'s default when called without `senderAccess`, its last
+ * argument (last so 4.x callers keep their argument positions). The Sender
+ * helpers then throw `SENDER_ACCESS_NOT_PROVIDED_MESSAGE`.
+ */
+export const SENDER_ACCESS_NOT_PROVIDED: SenderAccess = {
+  status: "unavailable",
+  reason: SENDER_ACCESS_NOT_PROVIDED_MESSAGE,
+};
+
+/** Throws the reason Sender is unavailable, or returns where to send and with which key. */
+export const requireSenderTarget = (access: SenderAccess): SenderTarget => {
   if (access.status === "unavailable") throw new Error(access.reason);
-  return access.apiKey;
+  return { apiKey: access.apiKey, url: access.url };
 };
 
 /**
  * Decide whether a client can use Sender. Sender is mainnet-only and needs an
- * API key. A non-Helius `baseUrl` (`network: null`) is allowed: Sender always
- * goes to `SENDER_FAST_URL`, not to `baseUrl`.
+ * API key, unless `senderUrl` is set: then Sender goes there (a proxy can add
+ * the key) and the key is sent only if the client has one.
+ *
+ * `network` is the network the client's endpoint resolves to: `null` for a
+ * non-Helius `baseUrl`, which is allowed because Sender never goes to
+ * `baseUrl`. `requestedNetwork` is the client's `network` option; `"devnet"`
+ * there also blocks Sender, so a devnet client behind a custom `baseUrl`
+ * doesn't send devnet transactions to mainnet.
  */
 export const resolveSenderAccess = (
   apiKey: string | undefined,
-  network: "mainnet" | "devnet" | null
+  network: "mainnet" | "devnet" | null,
+  requestedNetwork?: "mainnet" | "devnet",
+  senderUrl?: string
 ): SenderAccess => {
-  if (network === "devnet") {
+  if (network === "devnet" || requestedNetwork === "devnet") {
     return { status: "unavailable", reason: SENDER_MAINNET_ONLY_MESSAGE };
+  }
+  if (senderUrl) {
+    try {
+      new URL(senderUrl);
+    } catch {
+      return {
+        status: "unavailable",
+        reason: `Invalid senderUrl: ${senderUrl}`,
+      };
+    }
+    return { status: "available", apiKey, url: senderUrl };
   }
   if (apiKey === undefined || apiKey.trim() === "") {
     return { status: "unavailable", reason: SENDER_API_KEY_REQUIRED_MESSAGE };
@@ -345,6 +386,16 @@ export interface SendViaSenderOptions {
   pollIntervalMs?: number;
   /** Explicit lamport tip override. */
   tipAmount?: number;
+  /**
+   * Hard ceiling, in lamports, on the tip derived from the Jito tip floor.
+   * Defaults to `DEFAULT_MAX_TIP_LAMPORTS` (10,000,000 = 0.01 SOL).
+   *
+   * Bounds only the derived tip; an explicit `tipAmount` is paid as given.
+   * Must be at least the tier minimum (`MIN_TIP_LAMPORTS_MAX`, or
+   * `MIN_TIP_LAMPORTS_SWQOS` with `swqosOnly`); a lower ceiling fails the
+   * send rather than paying above it.
+   */
+  maxTipLamports?: number;
 }
 
 /** Build, tip, and send a transaction via the Helius sender infrastructure. */
@@ -393,6 +444,22 @@ export const MIN_TIP_LAMPORTS_MAX = 1_000_000n;
 export const MIN_TIP_LAMPORTS_DUAL = MIN_TIP_LAMPORTS_MAX;
 /** Minimum tip for SWQOS-only submission — 0.000005 SOL. */
 export const MIN_TIP_LAMPORTS_SWQOS = 5_000n;
+
+/**
+ * Default hard ceiling on the auto-derived Sender tip — 0.01 SOL, 10x the
+ * Sender Max minimum.
+ *
+ * The tip is read from a third-party feed and paid as a real transfer out of
+ * the fee payer's account, so it needs an upper bound as well as a lower one.
+ * 10x leaves ample room for genuine congestion — the 75th-percentile landed
+ * tip normally sits three orders of magnitude below this — while bounding the
+ * loss if the feed spikes or is tampered with.
+ *
+ * Mirrors the Rust SDK (`DEFAULT_MAX_TIP_LAMPORTS` in
+ * `src/optimized_transaction.rs`). Override per send with the
+ * `maxTipLamports` option of `sendTransactionWithSender`.
+ */
+export const DEFAULT_MAX_TIP_LAMPORTS = 10_000_000n;
 
 /** Options for the low-level `sendTransaction` helper. */
 export interface HeliusSendOptions {

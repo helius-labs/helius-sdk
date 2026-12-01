@@ -66,6 +66,17 @@ export interface HeliusRpcOptions {
    */
   parsedEventsTimeoutMs?: number;
   /**
+   * Full URL the Sender helpers (`tx.sendTransactionWithSender`,
+   * `tx.sendBundleWithSender`) POST to instead of
+   * `https://mainnet.helius-rpc.com/fast`, such as your own proxy. With it,
+   * `apiKey` is optional: leave it out and have the proxy add `api-key`
+   * server-side, so browser apps never ship the key. If `apiKey` is set, it is
+   * still appended. `swqos_only` and `mev-protect` are appended either way,
+   * beside the URL's own query string. Sender stays mainnet-only: a devnet
+   * `network` or `baseUrl` still makes the Sender helpers throw.
+   */
+  senderUrl?: string;
+  /**
    * Augment or replace the default RPC transport. Receives the SDK's fully
    * configured transport (Helius URL with API key, SDK headers, request-id
    * stamping) and returns the transport used for all JSON-RPC calls —

@@ -51,9 +51,10 @@ const sig = await helius.tx.sendTransactionWithSender({
 
 ```typescript
 const helius = createHelius({
-  apiKey: "your-api-key",       // Required for Sender, webhooks, parsed events, wallet API
+  apiKey: "your-api-key",       // Required for Sender (unless senderUrl), webhooks, parsed events, wallet API
   network: "mainnet",           // "mainnet" (default) or "devnet"
   baseUrl: "https://custom..",  // Override RPC URL (optional)
+  senderUrl: "https://proxy..", // Send Sender traffic to a proxy that adds api-key (optional)
   rebateAddress: "wallet",      // Wallet for RPC rebates (optional)
   mevProtect: true,             // Route sends away from sandwich-linked validators (optional, default false)
   userAgent: "my-agent/1.0",   // Sent as X-Helius-Client header (does not override SDK User-Agent)
@@ -159,7 +160,7 @@ const sig = await helius.tx.sendSmartTransaction({
 
 ### Use Helius Sender for Ultra-Low Latency
 
-For time-sensitive transactions (arbitrage, sniping, liquidations), reliability, and the fastest landing speeds on Solana, use `sendTransactionWithSender`. It routes through Helius's multi-region infrastructure and Jito.
+For time-sensitive transactions (arbitrage, sniping, liquidations), reliability, and the fastest landing speeds on Solana, use `sendTransactionWithSender`. It sends through Helius Sender, which routes to validators and Jito in parallel.
 
 ```typescript
 const sig = await helius.tx.sendTransactionWithSender({
@@ -172,7 +173,7 @@ const sig = await helius.tx.sendTransactionWithSender({
 });
 ```
 
-Sender needs a mainnet client with an API key: it sends to `https://mainnet.helius-rpc.com/fast` (`?swqos_only=true` for SWQOS-only) with the client's key. On a devnet client, or one without `apiKey`, the Sender helpers throw before building anything. There are no regions to choose.
+Sender needs a mainnet client with an API key: it sends to `https://mainnet.helius-rpc.com/fast` (`?swqos_only=true` for SWQOS-only) with the client's key. On a devnet client, or one without `apiKey`, the Sender helpers throw before building anything. There are no regions to choose. In a browser, don't ship the key: set `senderUrl` to your own proxy, which adds `api-key` server-side (`apiKey` is then optional).
 
 For swaps and other trades that can be sandwiched, enable MEV Protect: `createHelius({ apiKey, mevProtect: true })` covers every send through the client, or pass `mevProtect` per call to `sendTransactionWithSender` / `sendBundleWithSender`.
 
@@ -438,7 +439,7 @@ helius.getPriorityFeeEstimate({ accountKeys, options })     // Fee estimates
 ```typescript
 helius.tx.sendSmartTransaction({ instructions, signers })   // Auto-optimized send
 helius.tx.createSmartTransaction({ instructions, signers }) // Build without sending
-helius.tx.sendTransactionWithSender({ instructions, signers }) // Helius Sender (low latency; mainnet, needs apiKey)
+helius.tx.sendTransactionWithSender({ instructions, signers }) // Helius Sender (low latency; mainnet, needs apiKey or senderUrl)
 ```
 
 ### Parsed Events (replaces Enhanced Transactions)

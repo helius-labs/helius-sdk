@@ -113,7 +113,8 @@ Build, optimize, and send transactions with ultra-low latency via Helius Sender.
 
 ```typescript
 // Helius Sender: Ultra-low latency transaction submission
-// Mainnet only; sends to https://mainnet.helius-rpc.com/fast with the client's apiKey
+// Mainnet only; sends to https://mainnet.helius-rpc.com/fast with the client's apiKey,
+// or to createHelius({ senderUrl }) (e.g. a proxy that adds api-key; apiKey then optional)
 const signature = await helius.tx.sendTransactionWithSender({
   instructions: [transferInstruction],
   signers: [walletSigner],

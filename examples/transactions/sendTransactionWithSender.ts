@@ -33,6 +33,7 @@ import bs58 from "bs58";
       swqosOnly: true, // Route only through SWQOS infra
       mevProtect: true, // Route away from sandwich-linked validators (or set on createHelius)
       // tipAmount: 500_000,               // Optional lamport tip override
+      // maxTipLamports: 5_000_000,        // Optional ceiling on the derived tip (default 0.01 SOL)
       pollTimeoutMs: 60_000,
       pollIntervalMs: 2_000,
     });

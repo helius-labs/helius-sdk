@@ -2,6 +2,9 @@ const TIMEOUT_MS = 2_000;
 const TTL_MS = 15_000;
 const FAIL_TTL_MS = 3_000;
 
+/** Largest plausible tip floor, in SOL; anything above is malformed (as in the Rust SDK). */
+const MAX_PLAUSIBLE_TIP_FLOOR_SOL = 1.0;
+
 let cached: { value: number | undefined; expires: number } | undefined;
 
 const get = async (signal: AbortSignal): Promise<number | undefined> => {
@@ -14,7 +17,12 @@ const get = async (signal: AbortSignal): Promise<number | undefined> => {
     const json = await res.json();
     const val = json?.[0]?.landed_tips_75th_percentile;
 
-    return typeof val === "number" ? val : undefined;
+    // Reject NaN, Infinity (BigInt throws), negatives, and absurd values
+    return Number.isFinite(val) &&
+      val >= 0 &&
+      val <= MAX_PLAUSIBLE_TIP_FLOOR_SOL
+      ? val
+      : undefined;
   } catch {
     return undefined;
   }

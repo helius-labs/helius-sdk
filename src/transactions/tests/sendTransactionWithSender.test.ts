@@ -95,6 +95,61 @@ describe("makeSendTransactionWithSender Tests", () => {
     });
   });
 
+  it("Uses the default tip ceiling when maxTipLamports is omitted", async () => {
+    const { send } = makeSendTransactionWithSender({
+      raw: dummyRpc,
+      createSmartTransactionWithTip: mockCreateSmartTxWithTip,
+      senderAccess,
+    });
+
+    await send({
+      signers: [],
+      instructions: [],
+      version: 0,
+    } as any);
+
+    expect(determineTipSol).toHaveBeenCalledWith(false, undefined);
+  });
+
+  it("Passes maxTipLamports to determineTipSol as a bigint", async () => {
+    const { send } = makeSendTransactionWithSender({
+      raw: dummyRpc,
+      createSmartTransactionWithTip: mockCreateSmartTxWithTip,
+      senderAccess,
+    });
+
+    await send({
+      swqosOnly: true,
+      maxTipLamports: 100_000,
+      signers: [],
+      instructions: [],
+      version: 0,
+    } as any);
+
+    expect(determineTipSol).toHaveBeenCalledWith(true, 100_000n);
+  });
+
+  it("Ignores maxTipLamports when tipAmount is set", async () => {
+    const { send } = makeSendTransactionWithSender({
+      raw: dummyRpc,
+      createSmartTransactionWithTip: mockCreateSmartTxWithTip,
+      senderAccess,
+    });
+
+    await send({
+      tipAmount: 50_000_000,
+      maxTipLamports: 2_000_000,
+      signers: [],
+      instructions: [],
+      version: 0,
+    } as any);
+
+    expect(determineTipSol).not.toHaveBeenCalled();
+    expect(mockCreateSmartTxWithTip).toHaveBeenCalledWith(
+      expect.objectContaining({ tipAmount: 50_000_000 })
+    );
+  });
+
   it("Passes through skipPreflight = false", async () => {
     const { send } = makeSendTransactionWithSender({
       raw: dummyRpc,
@@ -114,6 +169,29 @@ describe("makeSendTransactionWithSender Tests", () => {
       apiKey: KEY,
       swqosOnly: false,
       skipPreflight: false,
+      mevProtect: false,
+    });
+  });
+
+  it("Sends to senderUrl, without a key when the client has none", async () => {
+    const { send } = makeSendTransactionWithSender({
+      raw: dummyRpc,
+      createSmartTransactionWithTip: mockCreateSmartTxWithTip,
+      senderAccess: resolveSenderAccess(
+        undefined,
+        "mainnet",
+        "mainnet",
+        "https://proxy.example.com/sender"
+      ),
+    });
+
+    await send({ signers: [], instructions: [], version: 0 });
+
+    expect(mockSendViaSender).toHaveBeenCalledWith("TX64", {
+      apiKey: undefined,
+      url: "https://proxy.example.com/sender",
+      swqosOnly: false,
+      skipPreflight: true,
       mevProtect: false,
     });
   });

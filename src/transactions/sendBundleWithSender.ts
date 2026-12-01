@@ -7,7 +7,7 @@ import {
 
 import { makePollTransactionConfirmation } from "./pollTransactionConfirmation.js";
 import {
-  requireSenderApiKey,
+  requireSenderTarget,
   senderFastUrl,
   type SenderAccess,
   type SignedTx,
@@ -53,7 +53,7 @@ export interface SendBundleDeps {
  * pathway-region header.
  *
  * Bundles are submitted to the Sender endpoint
- * (`https://mainnet.helius-rpc.com/fast`, with the client's API key) with
+ * (`https://mainnet.helius-rpc.com/fast` with the client's API key, or `senderUrl`) with
  * `method: "sendBundle"` and `params: [[base64Tx, ...], { encoding: "base64" }]`.
  *
  * Landing is tracked via each transaction's **signature** (`getSignatureStatuses`),
@@ -75,7 +75,7 @@ export const makeSendBundleWithSender = (deps: SendBundleDeps) => {
       pollIntervalMs = DEFAULT_POLL_MS,
     } = options;
 
-    const apiKey = requireSenderApiKey(senderAccess);
+    const target = requireSenderTarget(senderAccess);
 
     if (transactions.length === 0) {
       throw new Error("Bundle must contain at least one transaction");
@@ -95,7 +95,7 @@ export const makeSendBundleWithSender = (deps: SendBundleDeps) => {
 
     // Bundles always go through Sender Max — no `?swqos_only=true`.
     const res = await fetch(
-      senderFastUrl({ apiKey, swqosOnly: false, mevProtect }),
+      senderFastUrl({ ...target, swqosOnly: false, mevProtect }),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

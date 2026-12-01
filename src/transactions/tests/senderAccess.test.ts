@@ -1,5 +1,5 @@
 import {
-  requireSenderApiKey,
+  requireSenderTarget,
   resolveSenderAccess,
   SENDER_API_KEY_REQUIRED_MESSAGE,
   SENDER_FAST_URL,
@@ -39,6 +39,30 @@ describe("senderFastUrl", () => {
       senderFastUrl({ apiKey, swqosOnly: false, mevProtect: false })
     ).toThrow(SENDER_API_KEY_REQUIRED_MESSAGE);
   });
+
+  const PROXY = "https://proxy.example.com/sender?token=t";
+
+  it.each([undefined, "", " "])(
+    "sends to a custom url without a key (%j), keeping its query string",
+    (apiKey) => {
+      expect(
+        senderFastUrl({ apiKey, url: PROXY, swqosOnly: true, mevProtect: true })
+      ).toBe(
+        "https://proxy.example.com/sender?token=t&swqos_only=true&mev-protect=true"
+      );
+    }
+  );
+
+  it("still appends the key to a custom url when there is one", () => {
+    expect(
+      senderFastUrl({
+        apiKey: "k",
+        url: PROXY,
+        swqosOnly: false,
+        mevProtect: false,
+      })
+    ).toBe("https://proxy.example.com/sender?token=t&api-key=k");
+  });
 });
 
 describe("resolveSenderAccess", () => {
@@ -70,10 +94,87 @@ describe("resolveSenderAccess", () => {
     });
   });
 
-  it("requireSenderApiKey throws the reason or returns the key", () => {
-    expect(requireSenderApiKey(resolveSenderAccess("k", "mainnet"))).toBe("k");
+  it.each([
+    ["a custom baseUrl", null],
+    ["a mainnet baseUrl", "mainnet"],
+  ] as const)(
+    "is mainnet-only when the client asked for devnet behind %s",
+    (_label, network) => {
+      expect(resolveSenderAccess("k", network, "devnet")).toEqual({
+        status: "unavailable",
+        reason: SENDER_MAINNET_ONLY_MESSAGE,
+      });
+    }
+  );
+
+  it("is available when the client asked for mainnet behind a custom baseUrl", () => {
+    expect(resolveSenderAccess("k", null, "mainnet")).toEqual({
+      status: "available",
+      apiKey: "k",
+    });
+  });
+
+  it.each([undefined, "k"])(
+    "is available through senderUrl, with or without a key (%j)",
+    (apiKey) => {
+      expect(
+        resolveSenderAccess(
+          apiKey,
+          "mainnet",
+          "mainnet",
+          "https://proxy.example.com"
+        )
+      ).toEqual({
+        status: "available",
+        apiKey,
+        url: "https://proxy.example.com",
+      });
+    }
+  );
+
+  it("keeps senderUrl mainnet-only", () => {
+    expect(
+      resolveSenderAccess(
+        undefined,
+        null,
+        "devnet",
+        "https://proxy.example.com"
+      )
+    ).toEqual({ status: "unavailable", reason: SENDER_MAINNET_ONLY_MESSAGE });
+  });
+
+  it("rejects an invalid senderUrl", () => {
+    expect(resolveSenderAccess("k", "mainnet", "mainnet", "not a url")).toEqual(
+      {
+        status: "unavailable",
+        reason: "Invalid senderUrl: not a url",
+      }
+    );
+  });
+
+  it("treats an empty senderUrl as unset", () => {
+    expect(resolveSenderAccess(undefined, "mainnet", "mainnet", "")).toEqual({
+      status: "unavailable",
+      reason: SENDER_API_KEY_REQUIRED_MESSAGE,
+    });
+  });
+
+  it("requireSenderTarget throws the reason or returns the key and url", () => {
+    expect(requireSenderTarget(resolveSenderAccess("k", "mainnet"))).toEqual({
+      apiKey: "k",
+    });
+    expect(
+      requireSenderTarget(
+        resolveSenderAccess(
+          undefined,
+          "mainnet",
+          "mainnet",
+          "https://p.example"
+        )
+      )
+    ).toEqual({ url: "https://p.example" });
     expect(() =>
-      requireSenderApiKey(resolveSenderAccess("k", "devnet"))
+      requireSenderTarget(resolveSenderAccess("k", "devnet"))
     ).toThrow(SENDER_MAINNET_ONLY_MESSAGE);
   });
 });

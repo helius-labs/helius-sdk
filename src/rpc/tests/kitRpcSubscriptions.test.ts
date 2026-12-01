@@ -75,8 +75,8 @@ describe("createHelius getKitRpcSubscriptions", () => {
       {} as Parameters<typeof helius.tx.sendSmartTransaction>[0]
     );
 
-    // (rpc, getPriorityFeeEstimate, senderAccess, rpcSubscriptions, ...)
-    expect(txHelpers.mock.calls[0][3]).toBe(subs);
+    // (rpc, getPriorityFeeEstimate, rpcSubscriptions, mevProtect, senderAccess)
+    expect(txHelpers.mock.calls[0][2]).toBe(subs);
     expect(createSubs).toHaveBeenCalledTimes(1);
   });
 

@@ -1,29 +1,26 @@
 import { Signature, signature } from "@solana/kit";
-import { senderFastUrl } from "./types.js";
+import { senderFastUrl, type SenderUrlOptions } from "./types.js";
+
+/** Options for `sendViaSender`. */
+export interface SendViaSenderRequest extends SenderUrlOptions {
+  skipPreflight: boolean;
+}
 
 /**
- * POST a base‑64 transaction to Sender (`SENDER_FAST_URL`).
+ * POST a base‑64 transaction to Sender (`SENDER_FAST_URL`, or `url`).
  *
  * `skipPreflight` is a caller-controlled passthrough (Sender no longer requires
- * it to be `true`); it defaults to `true` for backward compatibility. `maxRetries`
- * is fixed at 0. `mevProtect` adds `mev-protect=true` to route away from
- * validators linked to sandwich attacks.
+ * it to be `true`); `sendTransactionWithSender` defaults it to `true`.
+ * `maxRetries` is fixed at 0. `mevProtect` adds `mev-protect=true` to route
+ * away from validators linked to sandwich attacks.
  *
  * Returns the transaction signature
  */
-export interface SendViaSenderRequest {
-  /** Helius API key; the Sender endpoint rejects requests without one. */
-  apiKey: string;
-  swqosOnly: boolean;
-  skipPreflight: boolean;
-  mevProtect: boolean;
-}
-
 export const sendViaSender = async (
   tx64: string,
-  { apiKey, swqosOnly, skipPreflight, mevProtect }: SendViaSenderRequest
+  { skipPreflight, ...urlOptions }: SendViaSenderRequest
 ): Promise<Signature> => {
-  const res = await fetch(senderFastUrl({ apiKey, swqosOnly, mevProtect }), {
+  const res = await fetch(senderFastUrl(urlOptions), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

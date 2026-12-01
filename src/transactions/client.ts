@@ -11,6 +11,7 @@ import {
 import {
   SendTransactionFn,
   SendTransactionWithSenderFn,
+  SENDER_ACCESS_NOT_PROVIDED,
   type BroadcastTransactionFn,
   type SenderAccess,
   type CreateSmartTransactionFn,
@@ -67,11 +68,10 @@ export interface TxHelpersLazy {
 export const makeTxHelpersLazy = (
   rpc: Rpc<SolanaRpcApi>,
   getPriorityFeeEstimate: GetPriorityFeeEstimateFn,
-  /** Whether the Sender helpers can send, from `resolveSenderAccess`. */
-  senderAccess: SenderAccess,
   rpcSubscriptions?: RpcSubscriptions<SolanaRpcSubscriptionsApi>,
   /** Client-level MEV Protect default for the Sender helpers. */
-  mevProtect?: boolean
+  mevProtect?: boolean,
+  senderAccess: SenderAccess = SENDER_ACCESS_NOT_PROVIDED
 ): TxHelpersLazy => {
   const getComputeUnits = makeGetComputeUnits(rpc);
 

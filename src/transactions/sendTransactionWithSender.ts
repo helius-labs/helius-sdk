@@ -3,7 +3,7 @@ import { makePollTransactionConfirmation } from "./pollTransactionConfirmation.j
 import {
   MIN_TIP_LAMPORTS_MAX,
   MIN_TIP_LAMPORTS_SWQOS,
-  requireSenderApiKey,
+  requireSenderTarget,
   type SendTransactionWithSenderFn,
   type SendSmartTxSenderDeps,
 } from "./types.js";
@@ -29,14 +29,20 @@ export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
     pollTimeoutMs = DEFAULT_TIMEOUT_MS,
     pollIntervalMs = DEFAULT_POLL_MS,
     tipAmount,
+    maxTipLamports,
     ...builderArgs
   }) => {
     // Before building or signing anything: a client that can't use Sender
     // must not spend a priority-fee estimate or a blockhash on the attempt.
-    const apiKey = requireSenderApiKey(senderAccess);
+    const target = requireSenderTarget(senderAccess);
 
     let tipLamports =
-      tipAmount != null ? BigInt(tipAmount) : await determineTipSol(swqosOnly);
+      tipAmount != null
+        ? BigInt(tipAmount)
+        : await determineTipSol(
+            swqosOnly,
+            maxTipLamports != null ? BigInt(maxTipLamports) : undefined
+          );
 
     const floor = swqosOnly ? MIN_TIP_LAMPORTS_SWQOS : MIN_TIP_LAMPORTS_MAX;
     if (tipLamports < floor) tipLamports = floor;
@@ -47,7 +53,7 @@ export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
     });
 
     const sig = await sendViaSender(getBase64EncodedWireTransaction(signed), {
-      apiKey,
+      ...target,
       swqosOnly,
       skipPreflight,
       mevProtect,

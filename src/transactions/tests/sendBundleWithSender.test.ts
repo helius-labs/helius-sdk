@@ -1,6 +1,9 @@
 import { makeSendBundleWithSender } from "../sendBundleWithSender.js";
 import { makeTxHelpersLazy } from "../client.js";
-import { resolveSenderAccess } from "../types.js";
+import {
+  resolveSenderAccess,
+  SENDER_ACCESS_NOT_PROVIDED_MESSAGE,
+} from "../types.js";
 
 const KEY = "test-key";
 const senderAccess = resolveSenderAccess(KEY, "mainnet");
@@ -123,15 +126,48 @@ describe("makeSendBundleWithSender", () => {
     const tx = makeTxHelpersLazy(
       dummyRpc,
       jest.fn(),
-      senderAccess,
       undefined,
-      true
+      true,
+      senderAccess
     );
     await tx.sendBundleWithSender([fakeTx("a", 100n)]);
 
     expect((g.fetch as jest.Mock).mock.calls[0][0]).toBe(
       `https://mainnet.helius-rpc.com/fast?mev-protect=true&api-key=${KEY}`
     );
+  });
+
+  it("sends to senderUrl without a key when the client has none", async () => {
+    g.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ result: "bundleId" }),
+    });
+    const { sendBundle } = makeSendBundleWithSender({
+      raw: dummyRpc,
+      senderAccess: resolveSenderAccess(
+        undefined,
+        "mainnet",
+        "mainnet",
+        "https://proxy.example.com/sender"
+      ),
+    });
+
+    await sendBundle([fakeTx("a", 100n)]);
+
+    expect((g.fetch as jest.Mock).mock.calls[0][0]).toBe(
+      "https://proxy.example.com/sender"
+    );
+  });
+
+  it("rejects without sending when makeTxHelpersLazy gets no senderAccess", async () => {
+    g.fetch = jest.fn();
+    // A 4.x-style call: (rpc, getPriorityFeeEstimate, rpcSubscriptions, mevProtect).
+    const tx = makeTxHelpersLazy(dummyRpc, jest.fn(), undefined, true);
+
+    await expect(tx.sendBundleWithSender([fakeTx("a", 100n)])).rejects.toThrow(
+      SENDER_ACCESS_NOT_PROVIDED_MESSAGE
+    );
+    expect(g.fetch).not.toHaveBeenCalled();
   });
 
   it.each([

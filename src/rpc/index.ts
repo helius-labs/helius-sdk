@@ -259,6 +259,7 @@ export const createHelius = ({
   transport: transportHook,
   parsedEventsUrl,
   parsedEventsTimeoutMs,
+  senderUrl,
 }: HeliusRpcOptions): HeliusClient => {
   const urlOptions = { baseUrl, network, apiKey, rebateAddress };
   const url = buildRpcUrl({ ...urlOptions, mevProtect });
@@ -614,9 +615,9 @@ export const createHelius = ({
     return makeTxHelpersLazy(
       baseRpc,
       getPriorityFeeEstimate,
-      resolveSenderAccess(apiKey, resolvedNetwork),
       await getRpcSubscriptions(),
-      mevProtect
+      mevProtect,
+      resolveSenderAccess(apiKey, resolvedNetwork, network, senderUrl)
     );
   });
 
