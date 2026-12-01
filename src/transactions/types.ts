@@ -323,6 +323,16 @@ export interface SendViaSenderOptions {
   pollIntervalMs?: number;
   /** Explicit lamport tip override. */
   tipAmount?: number;
+  /**
+   * Hard ceiling, in lamports, on the tip derived from the Jito tip floor.
+   * Defaults to `DEFAULT_MAX_TIP_LAMPORTS` (10,000,000 = 0.01 SOL).
+   *
+   * Bounds only the derived tip; an explicit `tipAmount` is paid as given.
+   * Must be at least the tier minimum (`MIN_TIP_LAMPORTS_MAX`, or
+   * `MIN_TIP_LAMPORTS_SWQOS` with `swqosOnly`); a lower ceiling fails the
+   * send rather than paying above it.
+   */
+  maxTipLamports?: number;
 }
 
 /** Build, tip, and send a transaction via the Helius sender infrastructure. */
@@ -369,6 +379,22 @@ export const MIN_TIP_LAMPORTS_MAX = 1_000_000n;
 export const MIN_TIP_LAMPORTS_DUAL = MIN_TIP_LAMPORTS_MAX;
 /** Minimum tip for SWQOS-only submission — 0.000005 SOL. */
 export const MIN_TIP_LAMPORTS_SWQOS = 5_000n;
+
+/**
+ * Default hard ceiling on the auto-derived Sender tip — 0.01 SOL, 10x the
+ * Sender Max minimum.
+ *
+ * The tip is read from a third-party feed and paid as a real transfer out of
+ * the fee payer's account, so it needs an upper bound as well as a lower one.
+ * 10x leaves ample room for genuine congestion — the 75th-percentile landed
+ * tip normally sits three orders of magnitude below this — while bounding the
+ * loss if the feed spikes or is tampered with.
+ *
+ * Mirrors the Rust SDK (`DEFAULT_MAX_TIP_LAMPORTS` in
+ * `src/optimized_transaction.rs`). Override per send with the
+ * `maxTipLamports` option of `sendTransactionWithSender`.
+ */
+export const DEFAULT_MAX_TIP_LAMPORTS = 10_000_000n;
 
 /** Options for the low-level `sendTransaction` helper. */
 export interface HeliusSendOptions {

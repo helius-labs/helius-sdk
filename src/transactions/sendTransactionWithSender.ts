@@ -24,12 +24,18 @@ export const makeSendTransactionWithSender = (deps: SendSmartTxSenderDeps) => {
     pollTimeoutMs = DEFAULT_TIMEOUT_MS,
     pollIntervalMs = DEFAULT_POLL_MS,
     tipAmount,
+    maxTipLamports,
     ...builderArgs
   }) => {
     if (!region) throw new Error("Sender region must be specified");
 
     let tipLamports =
-      tipAmount != null ? BigInt(tipAmount) : await determineTipSol(swqosOnly);
+      tipAmount != null
+        ? BigInt(tipAmount)
+        : await determineTipSol(
+            swqosOnly,
+            maxTipLamports != null ? BigInt(maxTipLamports) : undefined
+          );
 
     const floor = swqosOnly ? MIN_TIP_LAMPORTS_SWQOS : MIN_TIP_LAMPORTS_MAX;
     if (tipLamports < floor) tipLamports = floor;

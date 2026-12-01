@@ -41,6 +41,43 @@ describe("fetchTipFloor75th Tests", () => {
     expect(await fetchTipFloor75th()).toBeUndefined();
   });
 
+  it("Returns undefined for an infinite tip value", async () => {
+    // JSON.parse("1e999") yields Infinity — the feed's most likely bad value.
+    g.fetch = jest.fn().mockResolvedValue(okResponse(Infinity));
+
+    expect(await fetchTipFloor75th()).toBeUndefined();
+  });
+
+  it("Returns undefined for a NaN tip value", async () => {
+    g.fetch = jest.fn().mockResolvedValue(okResponse(NaN));
+
+    expect(await fetchTipFloor75th()).toBeUndefined();
+  });
+
+  it("Returns undefined for a negative tip value", async () => {
+    g.fetch = jest.fn().mockResolvedValue(okResponse(-0.5));
+
+    expect(await fetchTipFloor75th()).toBeUndefined();
+  });
+
+  it("Returns undefined for a tip above 1 SOL", async () => {
+    g.fetch = jest.fn().mockResolvedValue(okResponse(2.0));
+
+    expect(await fetchTipFloor75th()).toBeUndefined();
+  });
+
+  it("Accepts a tip of exactly 1 SOL (the plausibility ceiling)", async () => {
+    g.fetch = jest.fn().mockResolvedValue(okResponse(1.0));
+
+    expect(await fetchTipFloor75th()).toBe(1.0);
+  });
+
+  it("Accepts a tip of 0 SOL", async () => {
+    g.fetch = jest.fn().mockResolvedValue(okResponse(0));
+
+    expect(await fetchTipFloor75th()).toBe(0);
+  });
+
   it("Aborts the request and returns undefined after 2s", async () => {
     // A fetch that never settles unless its signal aborts
     g.fetch = jest.fn(
