@@ -45,7 +45,7 @@ export interface EnhancedWsClient {
   close(): void;
 }
 
-/** Create an Enhanced WebSocket client connected to the given atlas-* URL. */
+/** Create an Enhanced WebSocket client connected to the given Helius WebSocket URL. */
 export const makeEnhancedWsClient = (
   enhancedWsUrl: string
 ): EnhancedWsClient => {

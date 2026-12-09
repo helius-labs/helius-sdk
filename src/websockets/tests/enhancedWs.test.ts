@@ -47,7 +47,7 @@ class MockWebSocket {
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-const TEST_URL = "wss://atlas-mainnet.helius-rpc.com/?api-key=test-key";
+const TEST_URL = "wss://mainnet.helius-rpc.com/?api-key=test-key";
 
 const lastWs = (): MockWebSocket => mockInstances[mockInstances.length - 1];
 
