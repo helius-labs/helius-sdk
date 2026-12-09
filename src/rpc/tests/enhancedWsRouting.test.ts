@@ -52,7 +52,7 @@ describe("Enhanced WS URL routing in createHelius", () => {
     );
   });
 
-  it("works with explicit Helius devnet baseUrl and routes to atlas-devnet", async () => {
+  it("works with explicit Helius devnet baseUrl and routes to devnet", async () => {
     const rpc = createHelius({
       apiKey: "test-key",
       baseUrl: "https://devnet.helius-rpc.com/",
@@ -61,11 +61,10 @@ describe("Enhanced WS URL routing in createHelius", () => {
     await rpc.ws.transactionSubscribe({});
 
     const url = mockMakeEnhancedWsClient.mock.calls[0][0] as string;
-    expect(url).toContain("atlas-devnet");
-    expect(url).toContain("api-key=test-key");
+    expect(url).toBe("wss://devnet.helius-rpc.com/?api-key=test-key");
   });
 
-  it("hostname wins over network param — devnet baseUrl + mainnet network → atlas-devnet", async () => {
+  it("hostname wins over network param — devnet baseUrl + mainnet network → devnet", async () => {
     const rpc = createHelius({
       apiKey: "test-key",
       baseUrl: "https://devnet.helius-rpc.com/",
@@ -75,15 +74,15 @@ describe("Enhanced WS URL routing in createHelius", () => {
     await rpc.ws.transactionSubscribe({});
 
     const url = mockMakeEnhancedWsClient.mock.calls[0][0] as string;
-    expect(url).toContain("atlas-devnet");
+    expect(url).toBe("wss://devnet.helius-rpc.com/?api-key=test-key");
   });
 
-  it("standard usage routes to atlas-mainnet", async () => {
+  it("standard usage routes to mainnet", async () => {
     const rpc = createHelius({ apiKey: "test-key" });
 
     await rpc.ws.transactionSubscribe({});
 
     const url = mockMakeEnhancedWsClient.mock.calls[0][0] as string;
-    expect(url).toBe("wss://atlas-mainnet.helius-rpc.com/?api-key=test-key");
+    expect(url).toBe("wss://mainnet.helius-rpc.com/?api-key=test-key");
   });
 });

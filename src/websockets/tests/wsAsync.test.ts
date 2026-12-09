@@ -54,7 +54,7 @@ jest.mock("../enhancedWs.js", () => ({
 }));
 
 const WS_URL = "wss://mainnet.helius-rpc.com/?api-key=test";
-const ENHANCED_WS_URL = "wss://atlas-mainnet.helius-rpc.com/?api-key=test";
+const ENHANCED_WS_URL = "wss://mainnet.helius-rpc.com/?api-key=test";
 
 describe("makeWsAsync", () => {
   beforeEach(() => {

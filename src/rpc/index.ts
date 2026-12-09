@@ -307,7 +307,7 @@ export const createHelius = ({
     enhancedDisabledReason = `Enhanced WebSocket subscriptions require a standard Helius endpoint (mainnet.helius-rpc.com or devnet.helius-rpc.com). Custom baseUrl '${baseUrl}' is not supported.`;
   } else {
     const net = resolvedNetwork === "devnet" ? "devnet" : "mainnet";
-    enhancedWsUrl = `wss://atlas-${net}.helius-rpc.com/?api-key=${apiKey}`;
+    enhancedWsUrl = `wss://${net}.helius-rpc.com/?api-key=${apiKey}`;
   }
 
   // One shared client, created on first use; a failure is retried
