@@ -83,8 +83,8 @@ export interface Ownership {
   frozen: boolean;
   /** Whether the asset has been delegated. */
   delegated: boolean;
-  /** Delegate address, if delegated. */
-  delegate?: string;
+  /** Delegate address, or `null` when the asset is not delegated. */
+  delegate?: string | null;
   /** Ownership model (`single` or `token`). */
   ownership_model: OwnershipModel;
   /** Current owner wallet address. */
@@ -97,8 +97,8 @@ export interface Supply {
   print_max_supply: number;
   /** Number of prints currently minted. */
   print_current_supply: number;
-  /** Edition nonce used for PDA derivation. */
-  edition_nonce?: number;
+  /** Edition nonce used for PDA derivation, or `null` when unset. */
+  edition_nonce?: number | null;
 }
 
 /** Use / consumption restrictions on an asset. */
@@ -125,8 +125,8 @@ export interface Creators {
 export interface Royalty {
   /** Distribution model (`creators`, `fanout`, or `single`). */
   royalty_model: RoyaltyModel;
-  /** Target address for single-recipient royalties. */
-  target?: string;
+  /** Target address for single-recipient royalties, or `null` when unset. */
+  target?: string | null;
   /** Royalty percentage as a decimal (e.g. 0.05 = 5%). */
   percent: number;
   /** Royalty in basis points (e.g. 500 = 5%). */
