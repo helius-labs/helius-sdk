@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-11-13
+last_updated: 2026-12-11
 ---
 
 # Helius SDK
@@ -11,11 +11,11 @@ last_updated: 2026-11-13
 The Helius TypeScript SDK provides access to Helius APIs and enhanced Solana RPC functionality. It simplifies Solana development with high-level abstractions for assets, transactions, webhooks, staking, and ZK compression.
 
 - Package: `helius-sdk` (npm/pnpm/yarn)
-- Version: 2.x (uses @solana/kit, not @solana/web3.js)
+- Version: 5.x (uses @solana/kit, not @solana/web3.js)
 - Runtime: Node.js 20+, browsers, Deno
 - TypeScript: 5.8+ (full type definitions included)
 - API Key: Required (get from https://dashboard.helius.dev)
-- License: ISC
+- License: MIT
 
 ### Agent Account Sign Up
 
@@ -504,4 +504,4 @@ try {
 
 ## For AI Agents Contributing to This Repo
 
-See [agents.md](https://github.com/helius-labs/helius-sdk/blob/main/agents.md) for contribution guidelines, architecture decisions, code style, and PR process.
+See [AGENTS.md](https://github.com/helius-labs/helius-sdk/blob/main/AGENTS.md) for contribution guidelines, architecture decisions, code style, and PR process.
