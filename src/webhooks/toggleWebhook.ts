@@ -1,5 +1,5 @@
 import type { Webhook } from "../types/webhooks.js";
-import { getSDKHeaders } from "../http.js";
+import { encodePathSegment, getSDKHeaders } from "../http.js";
 
 export const toggleWebhook = async (
   apiKey: string,
@@ -7,7 +7,7 @@ export const toggleWebhook = async (
   active: boolean,
   userAgent?: string
 ): Promise<Webhook> => {
-  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${webhookID}?api-key=${apiKey}`;
+  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${encodePathSegment(webhookID, "webhookID")}?api-key=${encodeURIComponent(apiKey)}`;
 
   const response = await fetch(url, {
     method: "PATCH",

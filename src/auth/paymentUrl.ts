@@ -33,7 +33,8 @@ export const resolvePaymentHost = (override?: string): string => {
 export const buildPaymentUrl = (
   paymentIntentId: string,
   hostOverride?: string
-): string => `${resolvePaymentHost(hostOverride)}/pay/${paymentIntentId}`;
+): string =>
+  `${resolvePaymentHost(hostOverride)}/pay/${encodeURIComponent(paymentIntentId)}`;
 
 const stripTrailingSlash = (s: string): string =>
   s.endsWith("/") ? s.slice(0, -1) : s;

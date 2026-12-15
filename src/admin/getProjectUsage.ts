@@ -1,5 +1,6 @@
 import type { ProjectUsage } from "./types.js";
 import { adminRequest } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 
 export async function getProjectUsage(
   apiKey: string,
@@ -8,7 +9,7 @@ export async function getProjectUsage(
 ): Promise<ProjectUsage> {
   return adminRequest<ProjectUsage>(
     apiKey,
-    `/admin/projects/${encodeURIComponent(projectId)}/usage`,
+    `/admin/projects/${encodePathSegment(projectId, "projectId")}/usage`,
     {
       method: "GET",
     },

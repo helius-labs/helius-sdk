@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetFundedByRequest, GetFundedByResponse } from "./types.js";
 
 /**
@@ -46,7 +47,7 @@ export const getFundedBy = async (
     "api-key": apiKey,
   };
 
-  const url = `${BASE_URL}/${wallet}/funded-by${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/funded-by${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

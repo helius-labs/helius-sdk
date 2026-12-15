@@ -1,5 +1,6 @@
 import type { CheckoutStatusResponse } from "./types.js";
 import { authRequest } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 
 export async function getPaymentStatus(
   jwt: string,
@@ -7,7 +8,7 @@ export async function getPaymentStatus(
   userAgent?: string
 ): Promise<CheckoutStatusResponse> {
   return authRequest<CheckoutStatusResponse>(
-    `/checkout/${paymentIntentId}/status`,
+    `/checkout/${encodePathSegment(paymentIntentId, "paymentIntentId")}/status`,
     {
       method: "GET",
       headers: { Authorization: `Bearer ${jwt}` },

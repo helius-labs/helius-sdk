@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetIdentityRequest, GetIdentityResponse } from "./types.js";
 
 /**
@@ -39,7 +40,7 @@ export const getIdentity = async (
     "api-key": apiKey,
   };
 
-  const url = `${BASE_URL}/${wallet}/identity${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/identity${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

@@ -1,4 +1,9 @@
-import { getSDKHeaders, sanitizeClient, SDK_USER_AGENT } from "./http.js";
+import {
+  encodePathSegment,
+  getSDKHeaders,
+  sanitizeClient,
+  SDK_USER_AGENT,
+} from "./http.js";
 
 describe("sanitizeClient", () => {
   it("returns sanitized string for valid input", () => {
@@ -43,5 +48,30 @@ describe("getSDKHeaders", () => {
     const headers = getSDKHeaders("my-app/1.0\r\nEvil: injected");
     expect(headers["X-Helius-Client"]).toBe("my-app/1.0Evil: injected");
     expect(headers["User-Agent"]).toBe(SDK_USER_AGENT);
+  });
+});
+
+describe("encodePathSegment", () => {
+  it("leaves addresses, UUIDs and domains unchanged", () => {
+    for (const value of [
+      "HXsKP7wrBWaQ8T2Vtjry3Nj3oUgwYcqq9vrHDM12G664",
+      "0e9b2a8c-1f4d-4c3b-9a6e-2d7f8b1c5e40",
+      "toly.sol",
+      "...",
+    ]) {
+      expect(encodePathSegment(value, "id")).toBe(value);
+    }
+  });
+
+  it("encodes characters that would change the path or query", () => {
+    expect(encodePathSegment("../a/b?c=d#e%2e", "id")).toBe(
+      "..%2Fa%2Fb%3Fc%3Dd%23e%252e"
+    );
+  });
+
+  it.each(["", ".", ".."])("throws on %j, naming the parameter", (value) => {
+    expect(() => encodePathSegment(value, "webhookID")).toThrow(
+      `Invalid webhookID: ${JSON.stringify(value)}`
+    );
   });
 });

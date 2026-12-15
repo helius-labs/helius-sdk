@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetHistoryRequest, GetHistoryResponse } from "./types.js";
 
 /**
@@ -72,7 +73,7 @@ export const getHistory = async (
     tokenAccounts,
   };
 
-  const url = `${BASE_URL}/${wallet}/history${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/history${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

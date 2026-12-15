@@ -4,7 +4,7 @@ import {
   type GetEnhancedTransactionsByAddressRequest,
   type GetEnhancedTransactionsByAddressResponse,
 } from "./types.js";
-import { getSDKHeaders } from "../http.js";
+import { encodePathSegment, getSDKHeaders } from "../http.js";
 import { isDevnetHost } from "../parsedEvents/utils.js";
 
 /**
@@ -104,7 +104,7 @@ export const makeEnhancedTxClientEager = (
       sortOrder,
     }) => {
       const url =
-        `${base}/addresses/${address}/transactions` +
+        `${base}/addresses/${encodePathSegment(address, "address")}/transactions` +
         qs({
           "api-key": apiKey,
           "before-signature": beforeSignature,
