@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetBalanceAtRequest, GetBalanceAtResponse } from "./types.js";
 
 /**
@@ -68,7 +69,7 @@ export const getBalanceAt = async (
     slot,
   };
 
-  const url = `${BASE_URL}/${wallet}/balance-at${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/balance-at${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

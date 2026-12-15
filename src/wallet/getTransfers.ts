@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetTransfersRequest, GetTransfersResponse } from "./types.js";
 
 /**
@@ -56,7 +57,7 @@ export const getTransfers = async (
     cursor,
   };
 
-  const url = `${BASE_URL}/${wallet}/transfers${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/transfers${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

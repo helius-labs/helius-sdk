@@ -1,5 +1,6 @@
 import type { ProjectDetails } from "./types.js";
 import { authRequest } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 
 export async function getProject(
   jwt: string,
@@ -7,7 +8,7 @@ export async function getProject(
   userAgent?: string
 ): Promise<ProjectDetails> {
   return authRequest<ProjectDetails>(
-    `/projects/${id}`,
+    `/projects/${encodePathSegment(id, "id")}`,
     {
       method: "GET",
       headers: { Authorization: `Bearer ${jwt}` },

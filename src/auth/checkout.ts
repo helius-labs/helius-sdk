@@ -5,6 +5,7 @@ import type {
   CheckoutPreviewResponse,
 } from "./types.js";
 import { authRequest } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import { PLAN_TO_USAGE_PLAN } from "./constants.js";
 import { fetchStripePriceIds } from "./devPortalConfigs.js";
 import { pollUntilTerminal } from "./pollPayment.js";
@@ -122,7 +123,7 @@ export async function getPaymentIntent(
   userAgent?: string
 ): Promise<CheckoutInitializeResponse> {
   return authRequest<CheckoutInitializeResponse>(
-    `/checkout/${paymentIntentId}`,
+    `/checkout/${encodePathSegment(paymentIntentId, "paymentIntentId")}`,
     {
       method: "GET",
       headers: { Authorization: `Bearer ${jwt}` },

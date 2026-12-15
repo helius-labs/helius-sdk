@@ -1,12 +1,12 @@
 import { Webhook } from "../types/webhooks.js";
-import { getSDKHeaders } from "../http.js";
+import { encodePathSegment, getSDKHeaders } from "../http.js";
 
 export const getWebhook = async (
   apiKey: string,
   webhookID: string,
   userAgent?: string
 ): Promise<Webhook> => {
-  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${webhookID}?api-key=${apiKey}`;
+  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${encodePathSegment(webhookID, "webhookID")}?api-key=${encodeURIComponent(apiKey)}`;
 
   const response = await fetch(url, {
     method: "GET",

@@ -30,6 +30,20 @@ export const sanitizeClient = (raw: string): string | undefined => {
 };
 
 /**
+ * Encode a value as one URL path segment, so `/`, `?`, `#` and `%` can't
+ * change the request path or query.
+ *
+ * @throws Error on "", "." and "..", which encoding leaves as dot segments
+ */
+export const encodePathSegment = (value: string, name: string): string => {
+  const segment = encodeURIComponent(value);
+  if (/^\.{0,2}$/.test(segment)) {
+    throw new Error(`Invalid ${name}: ${JSON.stringify(value)}`);
+  }
+  return segment;
+};
+
+/**
  * Build the standard SDK headers.
  *
  * - `User-Agent` is always the SDK identifier (e.g. `helius-node-sdk/2.1.0 (server)`).

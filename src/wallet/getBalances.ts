@@ -4,6 +4,7 @@ import {
   handleResponse,
   getHeaders,
 } from "./utils.js";
+import { encodePathSegment } from "../http.js";
 import type { GetBalancesRequest, GetBalancesResponse } from "./types.js";
 
 /**
@@ -65,7 +66,7 @@ export const getBalances = async (
     showNfts,
   };
 
-  const url = `${BASE_URL}/${wallet}/balances${buildQueryString(queryParams)}`;
+  const url = `${BASE_URL}/${encodePathSegment(wallet, "wallet")}/balances${buildQueryString(queryParams)}`;
 
   const response = await fetch(url, {
     method: "GET",

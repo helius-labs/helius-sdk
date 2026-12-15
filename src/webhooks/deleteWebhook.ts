@@ -1,11 +1,11 @@
-import { getSDKHeaders } from "../http.js";
+import { encodePathSegment, getSDKHeaders } from "../http.js";
 
 export const deleteWebhook = async (
   apiKey: string,
   webhookID: string,
   userAgent?: string
 ): Promise<boolean> => {
-  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${webhookID}?api-key=${apiKey}`;
+  const url = `https://api-mainnet.helius-rpc.com/v0/webhooks/${encodePathSegment(webhookID, "webhookID")}?api-key=${encodeURIComponent(apiKey)}`;
 
   const response = await fetch(url, {
     method: "DELETE",

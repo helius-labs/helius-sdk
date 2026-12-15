@@ -228,6 +228,14 @@ export default {
       maxSize: '1.5kb',
     },
     {
+      // Opt out of the default 15% growth ratchet: adds encodePathSegment,
+      // shared by every method that puts a caller-supplied ID in a URL path
+      // (webhooks, wallet, auth, admin, enhanced). The module was ~600B, so
+      // the helper alone exceeds 15%. The absolute cap still gates growth.
+      path: 'dist/esm/http.js',
+      maxSize: '1kb',
+    },
+    {
       path: 'dist/**/*.js',
       maxSize: '2.5kb',  // No file should be larger than 2.5kb
       maxPercentIncrease: 15
