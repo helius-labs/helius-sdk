@@ -3,10 +3,10 @@
 Machine-readable guide for AI agents using the Helius TypeScript SDK to build on Solana.
 
 - Package: `helius-sdk` (npm/pnpm/yarn)
-- Version: 2.x (uses @solana/kit, not @solana/web3.js)
+- Version: 5.x (uses @solana/kit, not @solana/web3.js)
 - Runtime: Node.js 20+, browsers, Deno
 - TypeScript: 5.8+
-- License: ISC
+- License: MIT
 
 ## Getting an API Key
 
