@@ -1,6 +1,7 @@
 import {
   Address,
   appendTransactionMessageInstructions,
+  type Base64EncodedWireTransaction,
   createTransactionMessage,
   generateKeyPairSigner,
   getBase64EncodedWireTransaction,
@@ -35,7 +36,10 @@ export const makeCreateStakeTransaction = ({
   return async (
     ownerSigner: TransactionSigner<string>,
     amountSol: number
-  ): Promise<{ serializedTx: string; stakeAccountPubkey: Address }> => {
+  ): Promise<{
+    serializedTx: Base64EncodedWireTransaction;
+    stakeAccountPubkey: Address;
+  }> => {
     const rentExempt = await rpc
       .getMinimumBalanceForRentExemption(BigInt(STAKE_STATE_LEN))
       .send();
