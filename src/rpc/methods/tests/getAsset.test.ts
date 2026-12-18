@@ -1,5 +1,9 @@
 import type { Asset } from "../../../types/das.js";
-import { Interface, OwnershipModel } from "../../../types/enums.js";
+import {
+  Interface,
+  OwnershipModel,
+  RoyaltyModel,
+} from "../../../types/enums.js";
 import { createHeliusEager as createHelius } from "../../createHelius.eager.js";
 
 const transportMock = jest.fn();
@@ -124,6 +128,65 @@ describe("getAsset Tests", () => {
         }),
       })
     );
+  });
+
+  // The DAS API sends `null` for these fields when they are unset. It does not omit them.
+  it("Types an unset delegate, royalty target and edition nonce as null", async () => {
+    const mockAsset: Asset = {
+      interface: Interface.PROGRAMMABLE_NFT,
+      id: "kyber-crystal-1138",
+      content: {
+        $schema: "jedi-metadata",
+        json_uri: "https://starwars.com/kyber.json",
+        metadata: {
+          name: "Luke's Lightsaber",
+          description: "A weapon for a more civilized age",
+          symbol: "SABER",
+          token_standard: "nonFungible",
+        },
+      },
+      royalty: {
+        royalty_model: RoyaltyModel.CREATORS,
+        target: null,
+        percent: 0,
+        basis_points: 0,
+        primary_sale_happened: false,
+        locked: false,
+      },
+      ownership: {
+        frozen: false,
+        delegated: false,
+        delegate: null,
+        ownership_model: OwnershipModel.SINGLE,
+        owner: "lukeskywalker.sol",
+      },
+      supply: {
+        print_max_supply: 0,
+        print_current_supply: 0,
+        edition_nonce: null,
+      },
+      mutable: true,
+      burnt: false,
+    };
+
+    transportMock.mockResolvedValue({
+      jsonrpc: "2.0",
+      id: "1",
+      result: mockAsset,
+    });
+
+    const result = await rpc.getAsset({ id: "kyber-crystal-1138" });
+
+    expect(result.royalty?.target).toBeNull();
+    expect(result.ownership.delegate).toBeNull();
+    expect(result.supply?.edition_nonce).toBeNull();
+
+    // `!== undefined` would leave `null` in the narrowed type and fail to compile.
+    const target =
+      result.royalty?.target != null
+        ? result.royalty.target.toLowerCase()
+        : "no target";
+    expect(target).toBe("no target");
   });
 
   it("Handles RPC errors", async () => {
