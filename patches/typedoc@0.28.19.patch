@@ -1,0 +1,22 @@
+diff --git a/dist/lib/utils/fs.js b/dist/lib/utils/fs.js
+index 956605e164ba166e21da2868672e0c744ba6e95f..0334c4076f05b6d4bfe52d73f17342fb0c2d9211 100644
+--- a/dist/lib/utils/fs.js
++++ b/dist/lib/utils/fs.js
+@@ -194,6 +194,8 @@ export function discoverFiles(rootDir, controller) {
+  */
+ export function glob(pattern, root, options = {}) {
+     const mini = new Minimatch(pattern);
++    // helius-sdk patch, from TypeStrong/typedoc#3177: minimatch 11 removed matchOne.
++    const partialMini = new Minimatch(pattern, { partial: true, flipNegate: true });
+     const shouldIncludeNodeModules = pattern.includes("node_modules");
+     const controller = {
+         matches(path) {
+@@ -208,7 +210,7 @@ export function glob(pattern, root, options = {}) {
+                 !shouldIncludeNodeModules) {
+                 return false;
+             }
+-            return mini.set.some((row) => mini.matchOne(childPath, row, /* partial */ true));
++            return partialMini.match(childPath.join("/"));
+         },
+         matchDirectories: options.includeDirectories,
+         followSymlinks: options.followSymlinks,
