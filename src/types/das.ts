@@ -597,8 +597,11 @@ export interface GetNftEditionsResponse {
 export interface GetSignaturesForAssetRequest {
   /** The unique identifier (mint address) of the compressed NFT to retrieve transaction history for. */
   id: string;
-  /** The page of results to return (1-indexed). */
-  page: number;
+  /**
+   * The page of results to return (1-indexed). Can't be combined with
+   * `before` or `after`: the API rejects a request that sets both.
+   */
+  page?: number;
   /** The maximum number of transaction signatures to return per request. */
   limit?: number;
   /** The cursor for paginating backwards through the signatures. */
