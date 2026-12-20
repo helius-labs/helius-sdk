@@ -58,6 +58,27 @@ describe("getSignaturesForAsset Tests", () => {
     );
   });
 
+  // The API rejects `page` combined with a cursor, so cursor requests must be able to omit it.
+  it("Paginates by cursor without a page", async () => {
+    transportMock.mockResolvedValue({
+      jsonrpc: "2.0",
+      id: "1",
+      result: { total: 0, limit: 2, items: [] },
+    });
+
+    const params: GetSignaturesForAssetRequest = {
+      id: "kyber-crystal-asset-id",
+      limit: 2,
+      before: "holocron-cursor",
+    };
+
+    await rpc.getSignaturesForAsset(params);
+
+    const sent = transportMock.mock.calls[0][0].payload.params;
+    expect(sent).toEqual(params);
+    expect(sent).not.toHaveProperty("page");
+  });
+
   it("Handles RPC errors", async () => {
     transportMock.mockResolvedValue({
       jsonrpc: "2.0",

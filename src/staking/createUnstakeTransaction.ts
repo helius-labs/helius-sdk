@@ -1,6 +1,7 @@
 import {
   Address,
   appendTransactionMessageInstructions,
+  type Base64EncodedWireTransaction,
   createTransactionMessage,
   getBase64EncodedWireTransaction,
   KeyPairSigner,
@@ -24,7 +25,7 @@ export const makeCreateUnstakeTransaction = ({
   return async (
     ownerSigner: KeyPairSigner<string>,
     stakeAccount: Address
-  ): Promise<{ serializedTx: string }> => {
+  ): Promise<{ serializedTx: Base64EncodedWireTransaction }> => {
     const deactivateIx = getDeactivateInstruction({
       stake: stakeAccount,
       clockSysvar: SYSVAR_CLOCK,

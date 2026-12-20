@@ -1,6 +1,7 @@
 import {
   Address,
   appendTransactionMessageInstructions,
+  type Base64EncodedWireTransaction,
   createTransactionMessage,
   getBase64EncodedWireTransaction,
   KeyPairSigner,
@@ -24,7 +25,7 @@ export const makeCreateWithdrawTransaction = ({
     stakeAccount: Address,
     destination: Address,
     lamports: number | bigint
-  ): Promise<{ serializedTx: string }> => {
+  ): Promise<{ serializedTx: Base64EncodedWireTransaction }> => {
     const withdrawIx = getWithdrawInstruction({
       stake: stakeAccount,
       recipient: destination,

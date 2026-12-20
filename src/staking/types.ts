@@ -3,7 +3,12 @@ import {
   getDelegateStakeInstruction,
 } from "@solana-program/stake";
 import { getCreateAccountInstruction } from "@solana-program/system";
-import { type Address, KeyPairSigner, TransactionSigner } from "@solana/kit";
+import {
+  type Address,
+  type Base64EncodedWireTransaction,
+  KeyPairSigner,
+  TransactionSigner,
+} from "@solana/kit";
 
 /** Native Stake program address. */
 export const STAKE_PROGRAM_ID: Address =
@@ -39,7 +44,7 @@ export type CreateStakeTransactionFn = (
   owner: KeyPairSigner<string>,
   amountSol: number
 ) => Promise<{
-  serializedTx: string;
+  serializedTx: Base64EncodedWireTransaction;
   stakeAccountPubkey: Address;
 }>;
 
@@ -47,7 +52,7 @@ export type CreateStakeTransactionFn = (
 export type createUnstakeTransactionFn = (
   ownerSigner: KeyPairSigner<string>,
   stakeAccount: Address
-) => Promise<{ serializedTx: string }>;
+) => Promise<{ serializedTx: Base64EncodedWireTransaction }>;
 
 /** Create a signed withdrawal transaction. Returns the serialized tx. */
 export type CreateWithdrawTransactionFn = (
@@ -55,7 +60,7 @@ export type CreateWithdrawTransactionFn = (
   stakeAccount: Address,
   destination: Address,
   lamports: number | bigint
-) => Promise<{ serializedTx: string }>;
+) => Promise<{ serializedTx: Base64EncodedWireTransaction }>;
 
 /** Fetch all stake accounts delegated to the Helius validator for a given wallet. */
 export type GetHeliusStakeAccountsFn = (
