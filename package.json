@@ -260,8 +260,12 @@
       "minimatch@>=7 <11.0.8": "^11.0.8",
       "picomatch@^2": "^2.3.2",
       "picomatch@^4": "^4.0.4",
-      "typedoc>minimatch": "^10.2.5",
+      "semver@>=6 <6.3.2": "^6.3.2",
+      "semver@>=7 <7.8.6": "^7.8.6",
       "ws": "^8.23.0"
+    },
+    "patchedDependencies": {
+      "typedoc@0.28.19": "patches/typedoc@0.28.19.patch"
     }
   },
   "simple-git-hooks": {
@@ -292,7 +296,7 @@
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-prettier": "^5.5.1",
     "glob": "^14.0.6",
-    "jest": "^30.0.4",
+    "jest": "^30.5.2",
     "lint-staged": "^16.4.0",
     "prettier": "^3.6.2",
     "rimraf": "^6.0.1",
