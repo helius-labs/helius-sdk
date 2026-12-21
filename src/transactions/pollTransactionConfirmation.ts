@@ -33,6 +33,7 @@ export const makePollTransactionConfirmation = (raw: Rpc<SolanaRpcApi>) => {
 
     const started = Date.now();
     let expiredAtHeight: number | undefined;
+    let lastRead = false;
 
     // eslint-disable-next-line no-constant-condition
     while (true) {
@@ -81,12 +82,14 @@ export const makePollTransactionConfirmation = (raw: Rpc<SolanaRpcApi>) => {
       // reported as not confirmed. The wait stops at the deadline, so the
       // last read lands there rather than up to a full interval past it
       const remaining = started + timeout - Date.now();
-      if (remaining <= 0) {
+      if (lastRead || remaining <= 0) {
         throw new Error(
           `Transaction ${signature} not confirmed within ${timeout} ms`
         );
       }
 
+      // A wait capped at the deadline ends it, even if the timer fires early
+      lastRead = remaining <= interval;
       await new Promise((r) => setTimeout(r, Math.min(interval, remaining)));
     }
   };

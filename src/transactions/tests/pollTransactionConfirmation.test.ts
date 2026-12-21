@@ -245,6 +245,29 @@ describe("pollTransactionConfirmation Tests", () => {
     expect(rpc.getSignatureStatuses).toHaveBeenCalledTimes(2);
   });
 
+  it("Ends at the deadline when the last wait's timer fires early", async () => {
+    // Node timers can fire ~1 ms early by Date.now(); that must not add a wait and a read
+    const rpc = buildMockRpc([100], [null]);
+
+    const nowSpy = jest
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(0) // started
+      .mockReturnValueOnce(0) // first check: wait the full 30 ms to the deadline
+      .mockReturnValueOnce(29) // woke 1 ms early
+      .mockReturnValue(31);
+
+    try {
+      const poll = makePollTransactionConfirmation(rpc);
+      await expect(
+        poll(SIG, { interval: 60_000, timeout: 30 })
+      ).rejects.toThrow(/not confirmed within/i);
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    expect(rpc.getSignatureStatuses).toHaveBeenCalledTimes(2);
+  });
+
   it("Throws when wall-clock timeout is hit", async () => {
     const rpc = buildMockRpc([100, 100, 100], [null, null, null]);
 

@@ -205,6 +205,29 @@ describe("broadcastTransaction Tests", () => {
     expect(rpc.getSignatureStatuses).toHaveBeenCalledTimes(2);
   });
 
+  it("Ends at the deadline when the last wait's timer fires early", async () => {
+    // Node timers can fire ~1 ms early by Date.now(); that must not add a wait and a read
+    const rpc = buildMockRpc({ heights: [100], statuses: [null] });
+
+    const nowSpy = jest
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(0) // started
+      .mockReturnValueOnce(0) // first check: wait the full 30 ms to the deadline
+      .mockReturnValueOnce(29) // woke 1 ms early
+      .mockReturnValue(31);
+
+    try {
+      const broadcast = broadcastTransactionFactory(rpc);
+      await expect(
+        broadcast(TX64, { pollIntervalMs: 60_000, pollTimeoutMs: 30 })
+      ).rejects.toThrow(/timed-out/);
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    expect(rpc.getSignatureStatuses).toHaveBeenCalledTimes(2);
+  });
+
   it("Throws on wall-clock timeout", async () => {
     const rpc = buildMockRpc({
       heights: [100, 100, 100, 100],
