@@ -43,6 +43,7 @@ export const broadcastTransactionFactory = (raw: Rpc<SolanaRpcApi>) => {
     // Poll signature status
     const started = Date.now();
     let expired = false;
+    let lastRead = false;
 
     while (true) {
       const { value } = await raw
@@ -81,10 +82,12 @@ export const broadcastTransactionFactory = (raw: Rpc<SolanaRpcApi>) => {
       // Deadline after the status read, so a tx that landed during the last
       // wait (capped at the deadline) is not reported as timed out
       const remaining = started + pollTimeoutMs - Date.now();
-      if (remaining <= 0) {
+      if (lastRead || remaining <= 0) {
         throw new Error("Transaction confirmation timed-out");
       }
 
+      // A wait capped at the deadline ends it, even if the timer fires early
+      lastRead = remaining <= pollIntervalMs;
       await new Promise((r) =>
         setTimeout(r, Math.min(pollIntervalMs, remaining))
       );
