@@ -301,6 +301,37 @@ describe("getTokenAccountsByOwnerV2 Tests", () => {
     expect(res.value.paginationKey).toBeNull();
   });
 
+  it("Returns the accounts array when the RPC adds context without withContext", async () => {
+    const account = {
+      pubkey: "ContextAcc",
+      account: {
+        lamports: 2039280,
+        owner: TOKEN_V1,
+        data: { parsed: { info: {} } },
+        executable: false,
+        rentEpoch: 0,
+        space: 165,
+      },
+    };
+
+    transportMock.mockResolvedValue({
+      jsonrpc: "2.0",
+      id: "1",
+      result: {
+        context: { slot: 478683039, apiVersion: "4.5.0-rc.1" },
+        value: { accounts: [account], paginationKey: "next-1", count: 1 },
+      },
+    });
+
+    const res = await rpc.getTokenAccountsByOwnerV2([
+      owner,
+      { programId: TOKEN_V1 },
+      { encoding: "jsonParsed", limit: 1 },
+    ]);
+
+    expect(res).toEqual({ value: [account], paginationKey: "next-1" });
+  });
+
   it("Handles RPC errors", async () => {
     transportMock.mockResolvedValue({
       jsonrpc: "2.0",
