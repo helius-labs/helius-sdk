@@ -180,6 +180,21 @@ describe("parsedTransactionSubscribe", () => {
     client.close();
   });
 
+  it("delivers notifications dispatched right after the subscribe ack", async () => {
+    const client = makeParsedStreamsClient("KEY", { WebSocket: WS });
+    const promise = client.parsedTransactionSubscribe({ programs: ["P1"] });
+    await until(() => last()?.sent.length === 1);
+    last().reply(7);
+    last().notify(7, 10);
+    const sub = await promise;
+    last().notify(7, 11);
+
+    const it = sub[Symbol.asyncIterator]();
+    expect((await it.next()).value).toMatchObject({ context: { slot: 10 } });
+    expect((await it.next()).value).toMatchObject({ context: { slot: 11 } });
+    client.close();
+  });
+
   it("rejects with the JSON-RPC error code when the filter is rejected", async () => {
     const client = makeParsedStreamsClient("KEY", { WebSocket: WS });
     const promise = client.parsedTransactionSubscribe({ programs: ["bad"] });
@@ -718,6 +733,29 @@ class PingAwareSocket extends MockWebSocket {
 }
 
 describe("lifecycle edge cases", () => {
+  it("has the new id when a notification comes right after the resubscribe ack", async () => {
+    const client = makeParsedStreamsClient("KEY", { WebSocket: WS });
+    const sub = await subscribeWith(client, 1);
+    const next = sub[Symbol.asyncIterator]().next();
+    last().serverClose(1001);
+
+    await until(() => sockets.length === 2 && last().sent.length === 1);
+    last().reply(2);
+    last().notify(2, 11);
+    expect((await next).value).toMatchObject({ context: { slot: 11 } });
+    expect(sub.subscriptionId).toBe(2);
+
+    const result = sub.unsubscribe();
+    await until(() => last().sent.length === 2);
+    last().reply(true);
+    await expect(result).resolves.toBe(true);
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(last().sent.slice(1)).toMatchObject([
+      { method: "parsedTransactionUnsubscribe", params: [2] },
+    ]);
+    client.close();
+  });
+
   it("cancels a subscription unsubscribed while its resubscribe ack is in flight", async () => {
     const client = makeParsedStreamsClient("KEY", { WebSocket: WS });
     const sub = await subscribeWith(client, 1);
