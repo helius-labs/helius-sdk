@@ -42,6 +42,10 @@ import { TxHelpersLazy } from "../transactions/index.js";
 import type { ResolvedHeliusRpcApi } from "./heliusRpcApi.js";
 import { makeWsAsync, WsAsync } from "../websockets/wsAsync.js";
 import { StakeClientLazy } from "../staking/client.js";
+import { makeGetUnstakeInstruction } from "../staking/getUnstakeInstruction.js";
+import { makeGetWithdrawInstruction } from "../staking/getWithdrawInstruction.js";
+import { loadKeypair } from "../auth/loadKeypair.js";
+import { isSolanaRpcMethod } from "./solanaRpcMethods.js";
 import { ZkClientLazy } from "../zk/client.js";
 import type { WalletClient } from "../wallet/client.js";
 import type { ParsedEventsClient } from "../parsedEvents/client.js";
@@ -211,6 +215,9 @@ export type HeliusClient = ResolvedHeliusRpcApi &
     /** WebSocket RPC subscriptions (logs, slots, signatures, programs, accounts). */
     ws: WsAsync;
 
+    /** Close the client's WebSocket connections, the same as `ws.close()`. */
+    close(): void;
+
     /** Helius native staking helpers (stake, unstake, withdraw to the Helius validator). */
     stake: StakeClientLazy;
 
@@ -276,7 +283,7 @@ export const createHelius = ({
   );
 
   const baseRpc = createRpc({ api: solanaApi, transport });
-  const raw: ResolvedHeliusRpcApi = wrapAutoSend(baseRpc);
+  const raw: ResolvedHeliusRpcApi = wrapAutoSend(baseRpc, isSolanaRpcMethod);
 
   // Subscriptions don't send transactions, so their URL leaves out mev-protect
   const wsUrl = new URL(buildRpcUrl(urlOptions));
@@ -341,18 +348,19 @@ export const createHelius = ({
     );
   });
 
-  defineLazyNamespace<HeliusClient, WsAsync>(client, "ws", async () => {
-    // Promisified facade; individual methods return Promise<...>
-    // so: await helius.ws.logsNotifications(...).subscribe(...) and no stupid TypeScript warnings
-    const ws = makeWsAsync(
-      wsUrl.toString(),
-      enhancedWsUrl,
-      enhancedDisabledReason
-    );
-    // Via helius.ws, so a spy on its close() applies
-    client.close = () => client.ws.close();
-    return ws;
+  // Not a lazy namespace, so close() is synchronous
+  let ws: WsAsync | undefined;
+  Object.defineProperty(client, "ws", {
+    enumerable: true,
+    get: () =>
+      (ws ??= makeWsAsync(
+        wsUrl.toString(),
+        enhancedWsUrl,
+        enhancedDisabledReason
+      )),
   });
+  // Via helius.ws, so a spy on its close() applies
+  client.close = () => client.ws.close();
 
   defineLazyMethod<HeliusClient, GetAssetFn>(client, "getAsset", async () => {
     const { makeGetAsset } = await import("./methods/getAsset.js");
@@ -627,6 +635,10 @@ export const createHelius = ({
     async () => {
       const { makeStakeClientLazy } = await import("../staking/client.js");
       return makeStakeClientLazy(baseRpc);
+    },
+    {
+      getUnstakeInstruction: makeGetUnstakeInstruction(),
+      getWithdrawInstruction: makeGetWithdrawInstruction(),
     }
   );
 
@@ -659,10 +671,15 @@ export const createHelius = ({
     return makeAdminClient(apiKey, userAgent);
   });
 
-  defineLazyNamespace<HeliusClient, AuthClient>(client, "auth", async () => {
-    const { makeAuthClient } = await import("../auth/client.js");
-    return makeAuthClient(userAgent);
-  });
+  defineLazyNamespace<HeliusClient, AuthClient>(
+    client,
+    "auth",
+    async () => {
+      const { makeAuthClient } = await import("../auth/client.js");
+      return makeAuthClient(userAgent);
+    },
+    { loadKeypair }
+  );
 
   // So we can send standard RPC calls
   const merged = new Proxy(client as any, {
