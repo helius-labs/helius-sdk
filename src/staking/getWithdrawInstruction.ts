@@ -1,7 +1,17 @@
-import { Address, TransactionSigner } from "@solana/kit";
-import { getWithdrawInstruction } from "@solana-program/stake";
-import { SYSVAR_CLOCK, SYSVAR_STAKE_HISTORY } from "./types.js";
+import {
+  getU64Encoder,
+  type Address,
+  type TransactionSigner,
+} from "@solana/kit";
+import { stakeAccountMeta } from "./stakeAccountMeta.js";
+import {
+  STAKE_PROGRAM_ID,
+  SYSVAR_CLOCK,
+  SYSVAR_STAKE_HISTORY,
+} from "./types.js";
 
+// The same instruction as @solana-program/stake's getWithdrawInstruction
+// (a test checks), built here so createHelius can serve it synchronously
 export const makeGetWithdrawInstruction =
   () =>
   (
@@ -10,11 +20,15 @@ export const makeGetWithdrawInstruction =
     destination: Address,
     lamports: number | bigint
   ) =>
-    getWithdrawInstruction({
-      stake: stakeAccount,
-      recipient: destination,
-      clockSysvar: SYSVAR_CLOCK,
-      stakeHistory: SYSVAR_STAKE_HISTORY,
-      withdrawAuthority: owner as any,
-      args: lamports,
+    Object.freeze({
+      accounts: [
+        stakeAccountMeta(stakeAccount, true),
+        stakeAccountMeta(destination, true),
+        stakeAccountMeta(SYSVAR_CLOCK),
+        stakeAccountMeta(SYSVAR_STAKE_HISTORY),
+        stakeAccountMeta(owner),
+      ],
+      // u32 discriminator (Withdraw), then the u64 amount
+      data: new Uint8Array([4, 0, 0, 0, ...getU64Encoder().encode(lamports)]),
+      programAddress: STAKE_PROGRAM_ID,
     });

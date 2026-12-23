@@ -54,10 +54,32 @@ export default {
     },
     {
       // Lazy-loaded HeliusClient entry point: every new defineLazyMethod
-      // adds ~25B gzipped. Last bumped for helius.airdrop and
-      // getKitRpcSubscriptions, which put the file at ~2.7KB.
+      // adds ~25B gzipped. Last bumped for the synchronous stake/auth methods
+      // and the synchronous ws namespace, which put the file at ~2.8KB.
       path: 'dist/esm/rpc/index.js',
-      maxSize: '2.75kb',
+      maxSize: '2.9kb',
+    },
+    {
+      // Opt out of the default 15% growth ratchet: wrapAutoSend takes an
+      // optional isMethod filter, so a kit Rpc no longer sends a request for
+      // any name read off it (a typo, or JSON.stringify's toJSON probe, which
+      // crashed Node). The file was ~430B, so the filter alone exceeds 15%.
+      path: 'dist/esm/rpc/wrapAutoSend.js',
+      maxSize: '0.75kb',
+    },
+    {
+      // Opt out of the default 15% growth ratchet: these build the Deactivate
+      // and Withdraw instructions themselves (via stakeAccountMeta), so
+      // createHelius serves them synchronously without loading
+      // @solana-program/stake. They were ~250B, so the encoding alone
+      // exceeds 15%.
+      path: 'dist/esm/staking/getUnstakeInstruction.js',
+      maxSize: '0.5kb',
+    },
+    {
+      // See getUnstakeInstruction.js above
+      path: 'dist/esm/staking/getWithdrawInstruction.js',
+      maxSize: '0.6kb',
     },
     {
       // Opt out of the default 15% growth ratchet: buildRpcUrl moved here from

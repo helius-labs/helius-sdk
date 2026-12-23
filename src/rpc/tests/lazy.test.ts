@@ -165,6 +165,57 @@ describe("defineLazyNamespace", () => {
     expect(() => target.ns).not.toThrow();
     await expect(target.ns.ping()).rejects.toThrow("sync failure");
   });
+
+  describe("eager methods", () => {
+    const eagerGreet = (name: string) => `eager ${name}`;
+    const setupEager = (loader: () => Promise<Ns>) => {
+      const target = {} as { ns: Ns };
+      defineLazyNamespace<typeof target, Ns>(target, "ns", loader, {
+        greet: eagerGreet,
+      });
+      return target;
+    };
+
+    it("calls them synchronously before the load, without loading", () => {
+      const loader = jest.fn(async () => makeNs());
+      const target = setupEager(loader);
+
+      expect(target.ns.greet("x")).toBe("eager x");
+      expect("greet" in target.ns).toBe(true);
+      // Reading helius.ns prefetches; the eager call itself doesn't wait on it
+      expect(loader).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps them over the loaded namespace's own versions", async () => {
+      const target = setupEager(async () => makeNs());
+      const ns = await loaded(target);
+
+      expect(ns.greet("x")).toBe("eager x");
+      expect(Object.keys(ns).sort()).toEqual(["greet", "ping"]);
+    });
+
+    it("restores them after a spy, before and after the load", async () => {
+      const target = setupEager(async () => makeNs());
+
+      const before = jest.spyOn(target.ns, "greet").mockReturnValue("spied");
+      expect(target.ns.greet("x")).toBe("spied");
+      before.mockRestore();
+      expect(target.ns.greet("x")).toBe("eager x");
+
+      const ns = await loaded(target);
+      const after = jest.spyOn(ns, "greet").mockReturnValue("spied");
+      after.mockRestore();
+      expect(ns.greet("x")).toBe("eager x");
+    });
+
+    it("restores them when a property is deleted", () => {
+      const target = setupEager(async () => makeNs());
+
+      delete (target.ns as Partial<Ns>).greet;
+
+      expect(target.ns.greet("x")).toBe("eager x");
+    });
+  });
 });
 
 describe("defineLazyMethod", () => {

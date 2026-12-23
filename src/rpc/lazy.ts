@@ -75,6 +75,8 @@ export const defineLazyMethod = <
     A lazily-loaded namespace: one stable object that forwards calls to the
     implementation. Once loaded it holds a forwarder per method, so keys, `in`,
     and spies work like the real namespace.
+    A forwarder can only return a Promise before the load, so methods typed
+    synchronous go in `eager`: the namespace holds them from the start.
     *I hate TypeScript*
 */
 export const defineLazyNamespace = <
@@ -83,10 +85,11 @@ export const defineLazyNamespace = <
 >(
   target: TTarget,
   key: PropertyKey,
-  loader: () => Promise<TNamespace>
+  loader: () => Promise<TNamespace>,
+  eager?: Partial<TNamespace>
 ): void => {
   let ns: TNamespace | undefined;
-  const shell: Record<PropertyKey, unknown> = {};
+  const shell: Record<PropertyKey, unknown> = { ...eager };
 
   // Cached so repeated reads return the same function
   const forwarders = new Map<PropertyKey, (...args: unknown[]) => unknown>();
@@ -132,10 +135,11 @@ export const defineLazyNamespace = <
         ? undefined
         : forwarder(prop);
     },
-    // A spy's restore deletes the method; put its forwarder back
+    // A spy's restore deletes the method; put it or its forwarder back
     deleteProperty(shell, prop) {
       delete shell[prop];
-      if (ns) attach(prop);
+      if (eager && prop in eager) shell[prop] = Reflect.get(eager, prop);
+      else if (ns) attach(prop);
       return true;
     },
   }) as TNamespace;

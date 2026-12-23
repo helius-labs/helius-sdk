@@ -16,12 +16,17 @@ const isPending = (x: unknown): x is { send: () => unknown } => {
   return !!x && typeof (x as any).send === "function";
 };
 
-export const wrapAutoSend = <T extends object>(raw: T): AutoSent<T> => {
+/** `isMethod` limits a kit `Rpc`, which makes any name a request, to real methods. */
+export const wrapAutoSend = <T extends object>(
+  raw: T,
+  isMethod?: (prop: PropertyKey) => boolean
+): AutoSent<T> => {
   const added = new Map<string | symbol, any>();
 
   return new Proxy(raw, {
     get(target, prop, receiver) {
       if (added.has(prop)) return added.get(prop);
+      if (isMethod && !isMethod(prop)) return undefined;
 
       const value = Reflect.get(target, prop, receiver);
       if (typeof value !== "function") return value;
@@ -40,7 +45,10 @@ export const wrapAutoSend = <T extends object>(raw: T): AutoSent<T> => {
     },
 
     has(target, prop) {
-      return added.has(prop) || Reflect.has(target, prop);
+      return (
+        added.has(prop) ||
+        (isMethod ? isMethod(prop) : Reflect.has(target, prop))
+      );
     },
   }) as AutoSent<T>;
 };

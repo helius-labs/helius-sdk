@@ -5,6 +5,7 @@ import {
   DEFAULT_RPC_CONFIG,
 } from "@solana/kit";
 import { wrapAutoSend } from "./wrapAutoSend.js";
+import { isSolanaRpcMethod } from "./solanaRpcMethods.js";
 import { makeRpcCaller } from "./caller.js";
 import {
   buildRpcUrl,
@@ -187,7 +188,7 @@ export const createHeliusEager = ({
   );
 
   const baseRpc = createRpc({ api: solanaApi, transport });
-  const raw = wrapAutoSend(baseRpc);
+  const raw = wrapAutoSend(baseRpc, isSolanaRpcMethod);
 
   const call = makeRpcCaller(transport);
 
