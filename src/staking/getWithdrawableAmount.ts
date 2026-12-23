@@ -40,13 +40,17 @@ export const makeGetWithdrawableAmount = ({
     if (info.stake) {
       const deactivationEpoch = BigInt(info.stake.delegation.deactivationEpoch);
       const currentEpoch = BigInt((await rpc.getEpochInfo().send()).epoch);
+      const stakedAndUnstakedThisEpoch =
+        deactivationEpoch === currentEpoch &&
+        BigInt(info.stake.delegation.activationEpoch) === currentEpoch;
 
       // Per the stake program's own state machine
       // (Delegation::stake_activating_and_deactivating), the delegation is
       // still "deactivating" (non-zero effective stake) through the epoch
       // equal to deactivationEpoch — only fully inactive once currentEpoch
       // strictly exceeds it.
-      if (deactivationEpoch >= currentEpoch) return 0;
+      if (deactivationEpoch >= currentEpoch && !stakedAndUnstakedThisEpoch)
+        return 0;
     }
 
     if (includeRentExempt) return Number(lamports);
