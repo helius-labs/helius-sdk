@@ -539,7 +539,8 @@ export const makeParsedStreamsClient = (
       const { subscription, result } = msg.params ?? {};
       const sub =
         subscription === undefined ? undefined : byServerId.get(subscription);
-      if (!sub || !result) return;
+      if (!sub?.active || !result) return;
+      sub.serverId = subscription;
       const slot = result.context?.slot;
       if (
         typeof slot === "number" &&
@@ -653,7 +654,11 @@ export const makeParsedStreamsClient = (
     return sent;
   };
 
-  const request = async (method: string, params: unknown[]) => {
+  const request = async (
+    method: string,
+    params: unknown[],
+    onAck?: (result: unknown) => void
+  ) => {
     const socket = await connect();
     const id = nextId++;
     await send(socket, JSON.stringify({ jsonrpc: "2.0", id, method, params }));
@@ -668,6 +673,7 @@ export const makeParsedStreamsClient = (
       pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
+          onAck?.(value);
           resolve(value);
         },
         reject: (err) => {
@@ -679,19 +685,19 @@ export const makeParsedStreamsClient = (
   };
 
   const subscribe = async (sub: SubState) => {
-    const id = (await request(
-      "parsedTransactionSubscribe",
-      sub.params
+    const id = (await request("parsedTransactionSubscribe", sub.params, (ack) =>
+      byServerId.set(ack as number, sub)
     )) as number;
     // Closed before this ack was applied: the id is dead
     if (!ws) throw new Error("Parsed Streams connection closed");
     if (!sub.active) {
       // Unsubscribed while the ack was in flight: cancel it
-      request("parsedTransactionUnsubscribe", [id]).catch(() => undefined);
+      if (byServerId.delete(id)) {
+        request("parsedTransactionUnsubscribe", [id]).catch(() => undefined);
+      }
       return;
     }
     sub.serverId = id;
-    byServerId.set(id, sub);
   };
 
   const restore = async () => {
