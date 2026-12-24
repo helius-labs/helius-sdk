@@ -89,6 +89,28 @@ describe("getTransfersByAddress Tests", () => {
     );
   });
 
+  it("Passes minContextSlot through to the RPC", async () => {
+    transportMock.mockResolvedValue({
+      jsonrpc: "2.0",
+      id: "1",
+      result: { data: [], paginationToken: null },
+    });
+
+    await rpc.getTransfersByAddress([
+      address,
+      { limit: 10, minContextSlot: 315073428 },
+    ]);
+
+    expect(transportMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          method: "getTransfersByAddress",
+          params: [address, { limit: 10, minContextSlot: 315073428 }],
+        }),
+      })
+    );
+  });
+
   it("Forwards topLevelInstruction unchanged", async () => {
     const mockResponse: GetTransfersByAddressResult = {
       data: [],

@@ -460,6 +460,8 @@ export type GetTransfersByAddressConfig = {
   paginationToken?: string | null;
   /** Data commitment level. */
   commitment?: "finalized" | "confirmed";
+  /** The minimum slot that the request can be evaluated at. */
+  minContextSlot?: number;
   /** Result ordering. */
   sortOrder?: "asc" | "desc";
 };
