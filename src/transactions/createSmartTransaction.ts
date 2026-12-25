@@ -154,9 +154,18 @@ export const makeCreateSmartTransaction = ({
       (m) => appendTransactionMessageInstructions(userIxs, m)
     );
 
+    // Legacy/v0 also send a price ix, which uses CUs whatever its rate
+    const simulationMsg =
+      version === 1
+        ? draftMsg
+        : prependTransactionMessageInstructions(
+            [getSetComputeUnitPriceInstruction({ microLamports: 0 })],
+            draftMsg
+          );
+
     // The final message only grows from here, so an oversized draft is already
     // doomed. Checking now fails before the caller is asked for any signature.
-    assertWithinSizeLimit(draftMsg);
+    assertWithinSizeLimit(simulationMsg);
 
     /**
      * The fee API reads the v0 wire format, so version 1 is priced by account
@@ -186,7 +195,10 @@ export const makeCreateSmartTransaction = ({
     // later call that throws synchronously, can't leave a rejection unhandled.
     const lifetimeTask = raw.getLatestBlockhash({ commitment }).send();
     lifetimeTask.catch(ignore);
-    const unitsTask = getComputeUnits(draftMsg, { min: minUnits, bufferPct });
+    const unitsTask = getComputeUnits(simulationMsg, {
+      min: minUnits,
+      bufferPct,
+    });
     unitsTask.catch(ignore);
     const feeTask = getPriorityFeeEstimate(feeRequest);
     feeTask.catch(ignore);
