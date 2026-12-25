@@ -4,6 +4,9 @@ import {
   type Instruction,
   type TransactionSigner,
   generateKeyPairSigner,
+  getBase64Encoder,
+  getCompiledTransactionMessageDecoder,
+  getTransactionDecoder,
   getTransactionMessageLoadedAccountsDataSizeLimit,
 } from "@solana/kit";
 import { MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES } from "../validateTxMessage.js";
@@ -29,6 +32,7 @@ jest.mock("@solana/kit", () => {
 });
 
 import { makeCreateSmartTransaction } from "../createSmartTransaction.js";
+import { makeGetComputeUnits } from "../getComputeUnits.js";
 
 // Minimal no-op instruction that satisfies @solana/kit’s shape
 const makeNoopIx = (program: Address): Instruction<string, readonly any[]> => ({
@@ -134,6 +138,55 @@ describe("createSmartTransaction Tests", () => {
     expect(result.base64).toBe("BASE64_FINAL_TX");
     expect(result.units).toBe(42_000);
   });
+
+  it.each(["legacy", 0] as const)(
+    "Requests enough compute units for every instruction it sends on version %s",
+    async (version) => {
+      // Native programs, ComputeBudget included, use 150 CUs per instruction
+      const CUS_PER_IX = 150;
+      const simulateTransaction = jest.fn((wire: string) => {
+        const { messageBytes } = getTransactionDecoder().decode(
+          getBase64Encoder().encode(wire)
+        );
+        const { instructions } = getCompiledTransactionMessageDecoder().decode(
+          messageBytes
+        ) as { instructions: readonly unknown[] };
+        const unitsConsumed = BigInt(instructions.length * CUS_PER_IX);
+
+        return {
+          send: async () => ({ value: { err: null, unitsConsumed } }),
+        };
+      });
+      const raw: any = {
+        getLatestBlockhash: () => ({
+          send: async () => ({ value: lifetimeB }),
+        }),
+        simulateTransaction,
+      };
+      const { create } = makeCreateSmartTransaction({
+        raw,
+        getComputeUnits: makeGetComputeUnits(raw),
+        getPriorityFeeEstimate: jest
+          .fn()
+          .mockResolvedValue({ priorityFeeEstimate: 1_000 }),
+      });
+
+      // The 10% buffer hides a missing instruction above this range, and the
+      // 1,000 CU floor hides it below
+      for (const count of [5, 6, 7, 8]) {
+        const { message, units } = await create({
+          signers: [feePayerSigner],
+          instructions: Array.from({ length: count }, () =>
+            makeNoopIx(address("11111111111111111111111111111111"))
+          ),
+          version,
+        });
+
+        const needed = (message as any).instructions.length * CUS_PER_IX;
+        expect(units).toBeGreaterThanOrEqual(needed);
+      }
+    }
+  );
 
   describe("request scheduling", () => {
     // A promise plus the handles to settle it from the test

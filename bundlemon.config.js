@@ -210,8 +210,10 @@ export default {
       // the simulation, fee estimate, and blockhash fetch concurrently (with
       // ordered, always-handled errors) on an unsigned draft (~2.8KB), which
       // removes three sequential RPC round-trips from every smart transaction.
+      // Bumped from 2.85KB for simulating legacy/v0 with the price instruction,
+      // so its compute units are counted (~2.88KB).
       path: 'dist/esm/transactions/createSmartTransaction.js',
-      maxSize: '2.85kb',
+      maxSize: '2.9kb',
     },
     {
       // Opt out of the default 15% growth ratchet: createTxMessage is now
