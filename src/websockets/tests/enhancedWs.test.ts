@@ -132,6 +132,29 @@ describe("makeEnhancedWsClient", () => {
     client.close();
   });
 
+  it("delivers notifications dispatched right after the subscribe ack", async () => {
+    const client = makeEnhancedWsClient(TEST_URL);
+    const subPromise = client.transactionSubscribe({});
+    await jest.advanceTimersByTimeAsync(0);
+    const ws = lastWs();
+    const notify = (signature: string) =>
+      ws._receive({
+        method: "transactionNotification",
+        params: { subscription: 6, result: { signature, slot: 100 } },
+      });
+
+    respondToLatest(ws, 6);
+    notify("s1");
+    const sub = await subPromise;
+    notify("s2");
+
+    const iter = sub[Symbol.asyncIterator]();
+    expect((await iter.next()).value.signature).toBe("s1");
+    expect((await iter.next()).value.signature).toBe("s2");
+
+    client.close();
+  });
+
   it("transactionUnsubscribe sends JSON-RPC and completes iterator", async () => {
     const client = makeEnhancedWsClient(TEST_URL);
     const subPromise = client.transactionSubscribe({});

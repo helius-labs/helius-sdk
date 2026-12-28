@@ -176,12 +176,19 @@ export const makeEnhancedWsClient = (
 
   const sendRequest = async (
     method: string,
-    params: unknown
+    params: unknown,
+    onAck?: (result: unknown) => void
   ): Promise<unknown> => {
     const socket = await connect();
     const id = nextId++;
     return new Promise((resolve, reject) => {
-      pendingRequests.set(id, { resolve, reject });
+      pendingRequests.set(id, {
+        resolve: (result) => {
+          onAck?.(result);
+          resolve(result);
+        },
+        reject,
+      });
       socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
     });
   };
@@ -268,9 +275,10 @@ export const makeEnhancedWsClient = (
   ): Promise<EnhancedSubscription<T>> => {
     if (closed) throw new Error("Enhanced WebSocket client closed");
 
-    const subscriptionId = (await sendRequest(method, params)) as number;
     const { sink, iterable } = makePushQueue<T>(() => void sub.unsubscribe());
-    subscriptions.set(subscriptionId, sink);
+    const subscriptionId = (await sendRequest(method, params, (id) =>
+      subscriptions.set(id as number, sink)
+    )) as number;
 
     const sub: EnhancedSubscription<T> = {
       subscriptionId,

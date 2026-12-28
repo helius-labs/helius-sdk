@@ -416,6 +416,8 @@ const makeQueue = <T>(
 interface SubState {
   params: unknown[];
   serverId: number | undefined;
+  /** Highest slot buffered before the initial subscribe resolves. */
+  pendingSlot?: number;
   /** False once unsubscribed or failed, so a late subscribe ack is cancelled. */
   active: boolean;
   queue: Queue<ParsedTransactionNotification<unknown>>;
@@ -532,6 +534,16 @@ export const makeParsedStreamsClient = (
     if (fresh) report(onDisconnect, info);
   };
 
+  const recordDelivery = (slot: number | undefined) => {
+    if (
+      typeof slot === "number" &&
+      (lastSlot === undefined || slot > lastSlot)
+    ) {
+      lastSlot = slot;
+    }
+    attempts = 0; // Delivering: the connection works
+  };
+
   const handleMessage = (data: unknown) => {
     const msg = parseMessage(data);
     if (!msg) return;
@@ -539,16 +551,18 @@ export const makeParsedStreamsClient = (
       const { subscription, result } = msg.params ?? {};
       const sub =
         subscription === undefined ? undefined : byServerId.get(subscription);
-      if (!sub || !result) return;
-      const slot = result.context?.slot;
-      if (
-        typeof slot === "number" &&
-        (lastSlot === undefined || slot > lastSlot)
-      ) {
-        lastSlot = slot;
-      }
-      attempts = 0; // Delivering: the connection works
+      if (!sub?.active || !result) return;
+      sub.serverId = subscription;
       sub.queue.push(result);
+      if (!sub.active) return; // Buffer overflow ended the subscription
+      const slot = result.context?.slot;
+      // A close can still reject an initial subscribe and discard its queue.
+      // Resubscribing iterators already have access to their queues.
+      if (subs.has(sub)) {
+        recordDelivery(slot);
+      } else if (typeof slot === "number") {
+        sub.pendingSlot = Math.max(sub.pendingSlot ?? slot, slot);
+      }
       return;
     }
     if (msg.id === undefined) return;
@@ -653,7 +667,11 @@ export const makeParsedStreamsClient = (
     return sent;
   };
 
-  const request = async (method: string, params: unknown[]) => {
+  const request = async (
+    method: string,
+    params: unknown[],
+    onAck?: (result: unknown) => void
+  ) => {
     const socket = await connect();
     const id = nextId++;
     await send(socket, JSON.stringify({ jsonrpc: "2.0", id, method, params }));
@@ -668,6 +686,7 @@ export const makeParsedStreamsClient = (
       pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
+          onAck?.(value);
           resolve(value);
         },
         reject: (err) => {
@@ -679,19 +698,19 @@ export const makeParsedStreamsClient = (
   };
 
   const subscribe = async (sub: SubState) => {
-    const id = (await request(
-      "parsedTransactionSubscribe",
-      sub.params
+    const id = (await request("parsedTransactionSubscribe", sub.params, (ack) =>
+      byServerId.set(ack as number, sub)
     )) as number;
     // Closed before this ack was applied: the id is dead
     if (!ws) throw new Error("Parsed Streams connection closed");
     if (!sub.active) {
       // Unsubscribed while the ack was in flight: cancel it
-      request("parsedTransactionUnsubscribe", [id]).catch(() => undefined);
+      if (byServerId.delete(id)) {
+        request("parsedTransactionUnsubscribe", [id]).catch(() => undefined);
+      }
       return;
     }
     sub.serverId = id;
-    byServerId.set(id, sub);
   };
 
   const restore = async () => {
@@ -766,7 +785,10 @@ export const makeParsedStreamsClient = (
         ),
       };
       await subscribe(sub);
-      subs.add(sub);
+      if (sub.active) {
+        subs.add(sub);
+        if (sub.pendingSlot !== undefined) recordDelivery(sub.pendingSlot);
+      }
 
       const handle = {
         get subscriptionId() {
