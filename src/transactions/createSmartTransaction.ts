@@ -31,6 +31,7 @@ import {
 } from "@solana/kit";
 
 import {
+  MAX_COMPUTE_UNIT_LIMIT,
   getSetComputeUnitLimitInstruction,
   getSetComputeUnitPriceInstruction,
 } from "@solana-program/compute-budget";
@@ -60,6 +61,12 @@ const ignore = () => {};
 
 const isComputeBudgetIx = (ix: Instruction<string, readonly any[]>) =>
   ix.programAddress === COMPUTE_BUDGET_PROGRAM_ADDRESS;
+
+const computeBudgetInstructions = (microLamports: number, units: number) =>
+  [
+    getSetComputeUnitPriceInstruction({ microLamports }),
+    getSetComputeUnitLimitInstruction({ units }),
+  ] as const;
 
 /**
  * Every account address a message references, deduplicated, as the fee API's
@@ -154,9 +161,17 @@ export const makeCreateSmartTransaction = ({
       (m) => appendTransactionMessageInstructions(userIxs, m)
     );
 
-    // The final message only grows from here, so an oversized draft is already
-    // doomed. Checking now fails before the caller is asked for any signature.
-    assertWithinSizeLimit(draftMsg);
+    // Match the final size and order. A zero price costs the same CUs,
+    // and Kit reuses the limit here instead of appending one.
+    const simulationMsg =
+      version === 1
+        ? draftMsg
+        : prependTransactionMessageInstructions(
+            computeBudgetInstructions(0, MAX_COMPUTE_UNIT_LIMIT),
+            draftMsg
+          );
+
+    assertWithinSizeLimit(simulationMsg);
 
     /**
      * The fee API reads the v0 wire format, so version 1 is priced by account
@@ -186,7 +201,10 @@ export const makeCreateSmartTransaction = ({
     // later call that throws synchronously, can't leave a rejection unhandled.
     const lifetimeTask = raw.getLatestBlockhash({ commitment }).send();
     lifetimeTask.catch(ignore);
-    const unitsTask = getComputeUnits(draftMsg, { min: minUnits, bufferPct });
+    const unitsTask = getComputeUnits(simulationMsg, {
+      min: minUnits,
+      bufferPct,
+    });
     unitsTask.catch(ignore);
     const feeTask = getPriorityFeeEstimate(feeRequest);
     feeTask.catch(ignore);
@@ -211,14 +229,8 @@ export const makeCreateSmartTransaction = ({
         lamportsCap: priorityFeeLamportsCap,
       });
 
-    /**
-     * Applies the compute budget in the form the transaction's version expects.
-     *
-     * Version 1 carries the limit and the total priority fee in its header
-     * config; emitting `ComputeBudgetProgram` instructions there would be a
-     * no-op that still consumes bytes and compute units (SIMD-0385). Legacy and
-     * v0 keep the prepended price-then-limit instruction pair.
-     */
+    // v1 carries the limit and total priority fee in its header. Compute
+    // budget instructions would be paid no-ops there (SIMD-0385).
     const applyComputeBudget = <TMessage extends TransactionMessage>(
       m: TMessage
     ): TMessage => {
@@ -235,12 +247,7 @@ export const makeCreateSmartTransaction = ({
       }
 
       return prependTransactionMessageInstructions(
-        [
-          getSetComputeUnitPriceInstruction({
-            microLamports: Number(priorityFee),
-          }),
-          getSetComputeUnitLimitInstruction({ units: Number(units) }),
-        ] as const,
+        computeBudgetInstructions(priorityFee, units),
         m
       ) as TMessage;
     };

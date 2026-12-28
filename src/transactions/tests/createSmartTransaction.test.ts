@@ -4,7 +4,11 @@ import {
   type Instruction,
   type TransactionSigner,
   generateKeyPairSigner,
+  getBase64Encoder,
+  getCompiledTransactionMessageDecoder,
+  getTransactionDecoder,
   getTransactionMessageLoadedAccountsDataSizeLimit,
+  getTransactionMessageSize,
 } from "@solana/kit";
 import { MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES } from "../validateTxMessage.js";
 import {
@@ -29,6 +33,7 @@ jest.mock("@solana/kit", () => {
 });
 
 import { makeCreateSmartTransaction } from "../createSmartTransaction.js";
+import { makeGetComputeUnits } from "../getComputeUnits.js";
 
 // Minimal no-op instruction that satisfies @solana/kit’s shape
 const makeNoopIx = (program: Address): Instruction<string, readonly any[]> => ({
@@ -134,6 +139,62 @@ describe("createSmartTransaction Tests", () => {
     expect(result.base64).toBe("BASE64_FINAL_TX");
     expect(result.units).toBe(42_000);
   });
+
+  it.each(["legacy", 0] as const)(
+    "Requests enough compute units for every instruction it sends on version %s",
+    async (version) => {
+      // Native programs, ComputeBudget included, use 150 CUs per instruction
+      const CUS_PER_IX = 150;
+      let simulatedOrder: (number | undefined)[] = [];
+      const simulateTransaction = jest.fn((wire: string) => {
+        const { messageBytes } = getTransactionDecoder().decode(
+          getBase64Encoder().encode(wire)
+        );
+        const decoded =
+          getCompiledTransactionMessageDecoder().decode(messageBytes);
+        if (decoded.version === 1) throw new Error("Expected legacy or v0");
+        const { instructions } = decoded;
+        simulatedOrder = instructions.map((ix) => ix.data?.[0]);
+        const unitsConsumed = BigInt(instructions.length * CUS_PER_IX);
+
+        return {
+          send: async () => ({ value: { err: null, unitsConsumed } }),
+        };
+      });
+      const raw: any = {
+        getLatestBlockhash: () => ({
+          send: async () => ({ value: lifetimeB }),
+        }),
+        simulateTransaction,
+      };
+      const { create } = makeCreateSmartTransaction({
+        raw,
+        getComputeUnits: makeGetComputeUnits(raw),
+        getPriorityFeeEstimate: jest
+          .fn()
+          .mockResolvedValue({ priorityFeeEstimate: 1_000 }),
+      });
+
+      // The 10% buffer hides a missing instruction above this range, and the
+      // 1,000 CU floor hides it below
+      for (const count of [5, 6, 7, 8]) {
+        const { message, units } = await create({
+          signers: [feePayerSigner],
+          instructions: Array.from({ length: count }, () =>
+            makeNoopIx(address("11111111111111111111111111111111"))
+          ),
+          version,
+        });
+
+        // Compare instruction discriminators, ignoring the estimated values.
+        expect(simulatedOrder).toEqual(
+          message.instructions.map((ix) => ix.data?.[0])
+        );
+        const needed = message.instructions.length * CUS_PER_IX;
+        expect(units).toBeGreaterThanOrEqual(needed);
+      }
+    }
+  );
 
   describe("request scheduling", () => {
     // A promise plus the handles to settle it from the test
@@ -789,6 +850,49 @@ describe("createSmartTransaction Tests", () => {
     expect(getComputeUnits).not.toHaveBeenCalled();
     expect(getPriorityFeeEstimate).not.toHaveBeenCalled();
   });
+
+  it.each(["legacy", 0] as const)(
+    "Checks the full 1232-byte boundary before RPC calls on version %s",
+    async (version) => {
+      const getLatestBlockhash = jest.fn().mockReturnValue({
+        send: async () => ({ value: lifetimeB }),
+      });
+      const getComputeUnits = jest.fn().mockResolvedValue(1_000);
+      const getPriorityFeeEstimate = jest
+        .fn()
+        .mockResolvedValue({ priorityFeeEstimate: 500 });
+      const { create } = makeCreateSmartTransaction({
+        raw: { getLatestBlockhash } as any,
+        getComputeUnits,
+        getPriorityFeeEstimate,
+      });
+      // One signer, one user instruction and both budget instructions.
+      // v0 also encodes a version prefix and an empty lookup table list.
+      const maxPayload = version === "legacy" ? 1_010 : 1_008;
+      const build = (bytes: number) =>
+        create({
+          version,
+          signers: [feePayerSigner],
+          instructions: [
+            {
+              programAddress: address("11111111111111111111111111111111"),
+              data: new Uint8Array(bytes),
+            },
+          ],
+        });
+
+      await expect(build(maxPayload + 1)).rejects.toThrow(
+        /1233 exceeds limit of 1232 bytes/i
+      );
+      expect(getLatestBlockhash).not.toHaveBeenCalled();
+      expect(getComputeUnits).not.toHaveBeenCalled();
+      expect(getPriorityFeeEstimate).not.toHaveBeenCalled();
+      expect(mockSign).not.toHaveBeenCalled();
+
+      const { message } = await build(maxPayload);
+      expect(getTransactionMessageSize(message)).toBe(1_232);
+    }
+  );
 
   it("Rejects an oversized v0 transaction before signing", async () => {
     const sendOnce = jest.fn().mockResolvedValue({ value: lifetimeA });
