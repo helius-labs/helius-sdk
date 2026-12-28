@@ -1,5 +1,14 @@
 import { getTransactionDecoder, type Transaction } from "@solana/kit";
 import { getSDKHeaders } from "../http.js";
+import {
+  decodeV2Transaction,
+  PreconfV2Scheme,
+  V2_TRANSACTION_VERSION_BYTE,
+  type PreconfTypedSignature,
+} from "./preconfV2.js";
+
+export { PreconfV2Scheme, V2_TRANSACTION_VERSION_BYTE };
+export type { PreconfTypedSignature };
 
 /** Pre Confirmations endpoint (Gatekeeper; `beta` names the host, not the product's status). Append the API key. */
 export const PRECONF_WEBSOCKET_URL = "wss://beta.helius-rpc.com/?api-key=";
@@ -76,9 +85,15 @@ export interface PreconfNotification {
   /**
    * The decoded transaction (the `@solana/kit` {@link Transaction}, i.e.
    * `{ messageBytes, signatures }`), decoded from the wire-format payload
-   * (legacy, v0, or v1).
+   * (legacy, v0, v1 or v2). For v2, each value in `signatures` is the raw
+   * signature bytes for that signer: 64 for Ed25519, 2,420 for ML-DSA-44.
    */
   transaction: Transaction;
+  /**
+   * Typed signatures of a v2 (SIMD-0759) transaction, in signer order. Absent
+   * for legacy, v0 and v1 payloads.
+   */
+  typedSignatures?: readonly PreconfTypedSignature[];
   /** The raw transaction bytes (Solana wire format), exposed alongside the decoded form. */
   transactionBytes: Uint8Array;
 }
@@ -326,7 +341,10 @@ const getTxDecoder = (): ReturnType<typeof getTransactionDecoder> => {
 
 /**
  * Decode a binary frame: `version:u8 | slot:u64_le | transaction_index:u64_le |
- * status:u8 | transaction` (Solana wire format: legacy, v0, or v1).
+ * status:u8 | transaction` (Solana wire format: legacy, v0, v1, or v2).
+ *
+ * v2 (SIMD-0759) wires carry typed signatures; they come back in
+ * {@link PreconfNotification.typedSignatures}, in signer order.
  *
  * @throws on a short frame, an unknown version (slot frames included; see
  * {@link decodePreconfEvent}), or an undecodable transaction
@@ -349,6 +367,20 @@ export const decodePreconfFrame = (bytes: Uint8Array): PreconfNotification => {
   const transactionIndex = view.getBigUint64(9, true);
   const status = decodeStatus(view.getUint8(17));
   const transactionBytes = bytes.slice(HEADER_LEN);
+  if (transactionBytes[0] === V2_TRANSACTION_VERSION_BYTE) {
+    const { transaction, typedSignatures } =
+      decodeV2Transaction(transactionBytes);
+    return {
+      type: "transaction",
+      version,
+      slot,
+      transactionIndex,
+      status,
+      transaction,
+      typedSignatures,
+      transactionBytes,
+    };
+  }
   const transaction = getTxDecoder().decode(transactionBytes);
 
   return {

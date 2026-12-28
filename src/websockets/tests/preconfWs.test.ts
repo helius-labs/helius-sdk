@@ -7,6 +7,7 @@ import {
   PRECONF_WEBSOCKET_URL,
   PreconfSlotStatus,
   PreconfStatus,
+  PreconfV2Scheme,
   type PreconfFilter,
 } from "../preconfWs.js";
 import { createTxMessage } from "../../transactions/createTxMessage.js";
@@ -14,8 +15,10 @@ import {
   generateKeyPairSigner,
   getTransactionEncoder,
   signTransactionMessageWithSigners,
+  type Address,
   type Blockhash,
 } from "@solana/kit";
+import bs58 from "bs58";
 
 // ── Build a real wire-format transaction payload ──
 // `@solana/kit`'s transaction codec is byte-compatible with a Solana
@@ -930,5 +933,151 @@ describe("makePreconfWsClient", () => {
     expect(lastWs().url).toBe("wss://beta.helius-rpc.com/?api-key=abc123");
 
     client.close();
+  });
+});
+
+// Recorded on edgenet (solana-core 5.0.0-alpha.2), from the SolPQ compat set:
+// https://github.com/0xNyk/solana-pq-readiness/blob/main/compat/wires.json (MIT).
+// One ML-DSA-44 signer and one Ed25519 signer, 4,013 bytes, message 214 bytes.
+const V2_WIRE_BASE64 =
+  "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";
+
+describe("decodePreconfFrame v2 transactions (SIMD-0759)", () => {
+  const wire = new Uint8Array(Buffer.from(V2_WIRE_BASE64, "base64"));
+  const MESSAGE_BYTES = 214;
+  const ML_DSA_44_SIGNER_BYTES = 3734;
+  const frame = (txBytes: Uint8Array = wire): Uint8Array =>
+    buildFrame(11n, 3n, txBytes, PreconfStatus.Success);
+
+  it("decodes a v2 wire with ML-DSA-44 and Ed25519 typed signatures", () => {
+    const notif = decodePreconfFrame(frame());
+    expect(notif.version).toBe(1);
+    expect(notif.slot).toBe(11n);
+    expect(notif.transactionIndex).toBe(3n);
+    expect(notif.status).toBe(PreconfStatus.Success);
+    expect(notif.transactionBytes).toEqual(wire);
+    expect(notif.transaction.messageBytes).toHaveLength(MESSAGE_BYTES);
+    expect(notif.transaction.messageBytes[0]).toBe(0x82);
+    expect(notif.typedSignatures).toHaveLength(2);
+    const [mlDsa, ed25519] = notif.typedSignatures!;
+    expect(mlDsa.scheme).toBe(PreconfV2Scheme.MlDsa44);
+    expect(mlDsa.bump).toBe(252);
+    expect(mlDsa.publicKey).toHaveLength(1312);
+    expect(mlDsa.signature).toHaveLength(2420);
+    expect(ed25519.scheme).toBe(PreconfV2Scheme.Ed25519);
+    expect(ed25519.bump).toBeNull();
+    expect(ed25519.publicKey).toBeNull();
+    expect(ed25519.signature).toHaveLength(64);
+  });
+
+  it("keys signatures by the message signer addresses in signer order", () => {
+    const notif = decodePreconfFrame(frame());
+    const firstAddress = bs58.encode(wire.subarray(42, 74));
+    const secondAddress = bs58.encode(wire.subarray(74, 106));
+    expect(Object.keys(notif.transaction.signatures)).toEqual([
+      firstAddress,
+      secondAddress,
+    ]);
+    expect(notif.transaction.signatures[firstAddress as Address]).toHaveLength(
+      2420
+    );
+    expect(notif.transaction.signatures[secondAddress as Address]).toHaveLength(
+      64
+    );
+    expect(notif.transaction.signatures[firstAddress as Address]).toEqual(
+      notif.typedSignatures![0].signature
+    );
+  });
+
+  it("leaves typedSignatures undefined for legacy, v0 and v1 payloads", () => {
+    const notif = decodePreconfFrame(buildFrame(1n, 0n, buildTxBytes()));
+    expect(notif.typedSignatures).toBeUndefined();
+  });
+
+  it("reports an all-zero v2 signature as null, like kit does", () => {
+    const mutated = Uint8Array.from(wire);
+    const ed25519SignatureOffset = MESSAGE_BYTES + ML_DSA_44_SIGNER_BYTES + 1;
+    mutated.fill(0, ed25519SignatureOffset, ed25519SignatureOffset + 64);
+    const notif = decodePreconfFrame(frame(mutated));
+    const secondAddress = bs58.encode(wire.subarray(74, 106));
+    expect(notif.transaction.signatures[secondAddress as Address]).toBeNull();
+  });
+
+  it("throws on a truncated v2 typed signature", () => {
+    const truncated = wire.subarray(0, wire.length - 1);
+    expect(() => decodePreconfFrame(frame(truncated))).toThrow(
+      /v2 transaction ends while reading typed signature/
+    );
+  });
+
+  it("throws on an unsupported v2 typed signature scheme", () => {
+    const mutated = Uint8Array.from(wire);
+    mutated[MESSAGE_BYTES] = 0x02;
+    expect(() => decodePreconfFrame(frame(mutated))).toThrow(
+      /unsupported typed signature scheme 0x02/
+    );
+  });
+
+  it("throws on trailing bytes after the v2 typed signatures", () => {
+    const longer = new Uint8Array(wire.length + 1);
+    longer.set(wire);
+    expect(() => decodePreconfFrame(frame(longer))).toThrow(
+      /bytes follow the v2 typed signatures/
+    );
   });
 });
