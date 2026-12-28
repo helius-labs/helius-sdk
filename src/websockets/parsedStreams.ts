@@ -416,6 +416,8 @@ const makeQueue = <T>(
 interface SubState {
   params: unknown[];
   serverId: number | undefined;
+  /** Highest slot buffered before the initial subscribe resolves. */
+  pendingSlot?: number;
   /** False once unsubscribed or failed, so a late subscribe ack is cancelled. */
   active: boolean;
   queue: Queue<ParsedTransactionNotification<unknown>>;
@@ -532,6 +534,16 @@ export const makeParsedStreamsClient = (
     if (fresh) report(onDisconnect, info);
   };
 
+  const recordDelivery = (slot: number | undefined) => {
+    if (
+      typeof slot === "number" &&
+      (lastSlot === undefined || slot > lastSlot)
+    ) {
+      lastSlot = slot;
+    }
+    attempts = 0; // Delivering: the connection works
+  };
+
   const handleMessage = (data: unknown) => {
     const msg = parseMessage(data);
     if (!msg) return;
@@ -541,15 +553,16 @@ export const makeParsedStreamsClient = (
         subscription === undefined ? undefined : byServerId.get(subscription);
       if (!sub?.active || !result) return;
       sub.serverId = subscription;
-      const slot = result.context?.slot;
-      if (
-        typeof slot === "number" &&
-        (lastSlot === undefined || slot > lastSlot)
-      ) {
-        lastSlot = slot;
-      }
-      attempts = 0; // Delivering: the connection works
       sub.queue.push(result);
+      if (!sub.active) return; // Buffer overflow ended the subscription
+      const slot = result.context?.slot;
+      // A close can still reject an initial subscribe and discard its queue.
+      // Resubscribing iterators already have access to their queues.
+      if (subs.has(sub)) {
+        recordDelivery(slot);
+      } else if (typeof slot === "number") {
+        sub.pendingSlot = Math.max(sub.pendingSlot ?? slot, slot);
+      }
       return;
     }
     if (msg.id === undefined) return;
@@ -772,7 +785,10 @@ export const makeParsedStreamsClient = (
         ),
       };
       await subscribe(sub);
-      subs.add(sub);
+      if (sub.active) {
+        subs.add(sub);
+        if (sub.pendingSlot !== undefined) recordDelivery(sub.pendingSlot);
+      }
 
       const handle = {
         get subscriptionId() {

@@ -291,6 +291,31 @@ describe("parsedTransactionSubscribe", () => {
     client.close();
   });
 
+  it("does not reconnect after the initial burst overflows the buffer", async () => {
+    const onDisconnect = jest.fn();
+    const client = makeParsedStreamsClient("KEY", {
+      WebSocket: WS,
+      onDisconnect,
+    });
+    const promise = client.parsedTransactionSubscribe({ programs: ["A"] });
+    await until(() => last()?.sent.length === 1);
+    last().reply(2);
+    for (let slot = 0; slot <= 10_000; slot++) last().notify(2, slot);
+    await promise;
+
+    await until(() => last().sent.length === 2);
+    expect(last().sent[1]).toMatchObject({
+      method: "parsedTransactionUnsubscribe",
+      params: [2],
+    });
+    last().reply(true);
+    last().serverClose(1006);
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(sockets).toHaveLength(1);
+    expect(onDisconnect).not.toHaveBeenCalled();
+    client.close();
+  });
+
   it("delivers what it buffered, then fails, when the consumer falls too far behind", async () => {
     const client = makeParsedStreamsClient("KEY", { WebSocket: WS });
     const sub = await subscribeWith(client, 2);
@@ -466,6 +491,49 @@ describe("reconnects", () => {
 // ── onDisconnect ──────────────────────────────────────────────────────
 
 describe("onDisconnect", () => {
+  it("counts the highest early slot only after the subscription succeeds", async () => {
+    const onDisconnect = jest.fn();
+    const client = makeParsedStreamsClient("KEY", {
+      WebSocket: WS,
+      onDisconnect,
+    });
+    const promise = client.parsedTransactionSubscribe({ programs: ["A"] });
+    await until(() => last()?.sent.length === 1);
+    last().reply(1);
+    last().notify(1, 110);
+    last().notify(1, 105);
+    await promise;
+    last().serverClose(1006);
+
+    expect(onDisconnect).toHaveBeenCalledWith({
+      closeCode: 1006,
+      lastSlot: 110,
+    });
+    client.close();
+  });
+
+  it("ignores early slots from a subscription rejected on close", async () => {
+    const onDisconnect = jest.fn();
+    const client = makeParsedStreamsClient("KEY", {
+      WebSocket: WS,
+      onDisconnect,
+    });
+    await subscribeWith(client, 1, { programs: ["A"] });
+    last().notify(1, 100);
+    const promise = client.parsedTransactionSubscribe({ programs: ["B"] });
+    await until(() => last().sent.length === 2);
+    last().reply(2);
+    last().notify(2, 110);
+    last().serverClose(1006);
+
+    await expect(promise).rejects.toThrow("Parsed Streams connection closed");
+    expect(onDisconnect).toHaveBeenCalledWith({
+      closeCode: 1006,
+      lastSlot: 100,
+    });
+    client.close();
+  });
+
   it("fires once per outage, before reconnecting and before new notifications", async () => {
     const events: string[] = [];
     const client = makeParsedStreamsClient("KEY", {
