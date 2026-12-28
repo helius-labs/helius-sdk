@@ -5,7 +5,11 @@ import { STAKE_STATE_LEN, U64_MAX } from "../types.js";
 
 const stakeAccount = address("4RiZvuXvR5dr6VtUCaQhyE355sWJ5kJy7N8PwegmnPHS");
 
-const makeAccInfo = (lamports: bigint, deactivationEpoch: bigint) => ({
+const makeAccInfo = (
+  lamports: bigint,
+  deactivationEpoch: bigint,
+  activationEpoch = 50n
+) => ({
   lamports,
   data: {
     parsed: {
@@ -13,6 +17,7 @@ const makeAccInfo = (lamports: bigint, deactivationEpoch: bigint) => ({
         meta: { type: "stake" },
         stake: {
           delegation: {
+            activationEpoch: activationEpoch.toString(),
             deactivationEpoch: deactivationEpoch.toString(),
           },
         },
@@ -49,6 +54,18 @@ describe("getWithdrawableAmount Tests", () => {
 
     expect(amt).toBe(0);
     expect(rpc.getMinimumBalanceForRentExemption).not.toHaveBeenCalled();
+  });
+
+  it("Returns 0 when bootstrap stake is still active", async () => {
+    const rpc = mockRpcBase();
+    rpc.getAccountInfo.mockReturnValue({
+      send: () => ({ value: makeAccInfo(5_000_000n, U64_MAX, U64_MAX) }),
+    });
+
+    const fn = makeGetWithdrawableAmount({ rpc });
+    const amt = await fn(stakeAccount);
+
+    expect(amt).toBe(0);
   });
 
   it("Returns lamports minus rent when inactive", async () => {
@@ -124,6 +141,18 @@ describe("getWithdrawableAmount Tests", () => {
 
     expect(amt).toBe(0);
     expect(rpc.getMinimumBalanceForRentExemption).not.toHaveBeenCalled();
+  });
+
+  it("Returns lamports minus rent when staked and unstaked in the current epoch", async () => {
+    const rpc = mockRpcBase();
+    rpc.getAccountInfo.mockReturnValue({
+      send: () => ({ value: makeAccInfo(5_000_000n, 100n, 100n) }),
+    });
+
+    const fn = makeGetWithdrawableAmount({ rpc });
+    const amt = await fn(stakeAccount);
+
+    expect(amt).toBe(Number(5_000_000n - rentExemptLamports));
   });
 
   it("Returns lamports minus rent once currentEpoch exceeds deactivationEpoch by one", async () => {
