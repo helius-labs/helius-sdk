@@ -44,11 +44,9 @@ export const makeGetWithdrawableAmount = ({
         deactivationEpoch === currentEpoch &&
         BigInt(info.stake.delegation.activationEpoch) === currentEpoch;
 
-      // Per the stake program's own state machine
-      // (Delegation::stake_activating_and_deactivating), the delegation is
-      // still "deactivating" (non-zero effective stake) through the epoch
-      // equal to deactivationEpoch — only fully inactive once currentEpoch
-      // strictly exceeds it.
+      // Previously active stake remains deactivating through its
+      // deactivation epoch. Stake activated and deactivated in the
+      // same epoch never becomes effective and is immediately withdrawable.
       if (deactivationEpoch >= currentEpoch && !stakedAndUnstakedThisEpoch)
         return 0;
     }
