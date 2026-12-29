@@ -27,7 +27,6 @@ describe("updateWebhook Tests", () => {
       transactionTypes: ["NFT_SALE"],
       accountAddresses: ["endor-forest.sol"],
       webhookType: "enhanced",
-      authHeader: "MayTheForceBeWithYou",
     };
 
     mockFetch.mockResolvedValue({
@@ -62,7 +61,6 @@ describe("updateWebhook Tests", () => {
       transactionTypes: ["NFT_MINT"],
       accountAddresses: ["alderaan-treasury.sol"],
       webhookType: "raw",
-      authHeader: "HelpMeObiWan",
     };
 
     mockFetch.mockResolvedValue({

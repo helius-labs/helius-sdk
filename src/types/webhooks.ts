@@ -8,7 +8,11 @@ export interface CreateWebhookRequest {
   accountAddresses: string[];
   /** Delivery format for webhook payloads: `enhanced`, `raw`, `discord`, `enhancedDevnet`, `rawDevnet`, or `discordDevnet`. */
   webhookType?: string;
-  /** Authorization header value sent with each webhook delivery request. */
+  /**
+   * Secret sent in the `Authorization` header of each webhook delivery. Responses never include it, so store it yourself.
+   *
+   * When updating a webhook, omit it to keep the saved value.
+   */
   authHeader?: string;
   /** Payload encoding (e.g. `"json"`). */
   encoding?: string;
@@ -30,8 +34,6 @@ export interface Webhook {
   accountAddresses: string[];
   /** Delivery format for webhook payloads: `enhanced`, `raw`, `discord`, `enhancedDevnet`, `rawDevnet`, or `discordDevnet`. */
   webhookType: string;
-  /** Authorization header value sent with each webhook delivery request. */
-  authHeader: string;
   /** Whether the webhook is actively receiving deliveries. Webhooks may be automatically disabled if the endpoint has a high failure rate. */
   active?: boolean;
 }

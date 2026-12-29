@@ -21,7 +21,6 @@ describe("getWebhook Tests", () => {
       transactionTypes: ["TRANSFER"],
       accountAddresses: ["alderaan-treasury.sol"],
       webhookType: "enhanced",
-      authHeader: "MayTheForceBeWithYou",
     };
 
     mockFetch.mockResolvedValue({

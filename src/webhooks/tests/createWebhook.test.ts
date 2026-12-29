@@ -31,7 +31,6 @@ describe("createWebhook Tests", () => {
       transactionTypes: ["SPELL_CAST"],
       accountAddresses: ["albusdumbledore.sol"],
       webhookType: "enhanced",
-      authHeader: "Expecto-Patronum",
     };
 
     mockFetch.mockResolvedValue({

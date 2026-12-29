@@ -22,7 +22,6 @@ describe("getAllWebhooks Tests", () => {
         transactionTypes: ["TRANSFER"],
         accountAddresses: ["alderaan-treasury.sol"],
         webhookType: "enhanced",
-        authHeader: "MayTheForceBeWithYou",
       },
       {
         webhookID: "death-star-plans-66",
@@ -31,7 +30,6 @@ describe("getAllWebhooks Tests", () => {
         transactionTypes: ["NFT_SALE"],
         accountAddresses: ["endor-forest.sol"],
         webhookType: "raw",
-        authHeader: "HelpMeObiWan",
       },
     ];
 
