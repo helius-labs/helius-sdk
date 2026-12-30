@@ -21,7 +21,6 @@ describe("toggleWebhook Tests", () => {
       transactionTypes: ["NFT_SALE"],
       accountAddresses: ["endor-forest.sol"],
       webhookType: "enhanced",
-      authHeader: "MayTheForceBeWithYou",
       active: true,
     };
 
@@ -54,7 +53,6 @@ describe("toggleWebhook Tests", () => {
       transactionTypes: ["TRANSFER"],
       accountAddresses: ["alderaan-treasury.sol"],
       webhookType: "raw",
-      authHeader: "HelpMeObiWan",
       active: false,
     };
 

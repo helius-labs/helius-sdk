@@ -188,7 +188,7 @@ const webhook = await helius.webhooks.create({
   webhookType: "enhanced",
   transactionTypes: ["TRANSFER", "NFT_SALE", "SWAP"],
   accountAddresses: ["address_to_monitor"],
-  authHeader: "Bearer your-secret",
+  authHeader: "Bearer your-secret", // Store it: responses never include it
 });
 
 // Parsed Streams: decoded transactions, filtered server-side; reconnects on its own
