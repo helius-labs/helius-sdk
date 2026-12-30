@@ -28,11 +28,22 @@ export type GetTokenAccountsByOwnerV2Fn = {
   ): Promise<GetTokenAccountsByOwnerV2Response>;
 };
 
+// The RPC can wrap the page in `context` even when `withContext` is not set,
+// so a call without it would get `value.accounts` instead of the documented array
+const toDirectResponse = (
+  res: GetTokenAccountsByOwnerV2Response
+): GetTokenAccountsByOwnerV2DirectResponse =>
+  "context" in res
+    ? { value: res.value.accounts, paginationKey: res.value.paginationKey }
+    : res;
+
 export const makeGetTokenAccountsByOwnerV2 = (
   call: RpcCaller
 ): GetTokenAccountsByOwnerV2Fn =>
-  ((params: GetTokenAccountsByOwnerV2Request) =>
-    call<GetTokenAccountsByOwnerV2Request, GetTokenAccountsByOwnerV2Response>(
-      "getTokenAccountsByOwnerV2",
-      params
-    )) as GetTokenAccountsByOwnerV2Fn;
+  (async (params: GetTokenAccountsByOwnerV2Request) => {
+    const res = await call<
+      GetTokenAccountsByOwnerV2Request,
+      GetTokenAccountsByOwnerV2Response
+    >("getTokenAccountsByOwnerV2", params);
+    return params[2]?.withContext === true ? res : toDirectResponse(res);
+  }) as GetTokenAccountsByOwnerV2Fn;
