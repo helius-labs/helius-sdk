@@ -12,6 +12,7 @@ import {
 } from "@solana/kit";
 import { MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES } from "../validateTxMessage.js";
 import {
+  getRequestHeapFrameInstruction,
   getSetComputeUnitLimitInstruction,
   getSetComputeUnitPriceInstruction,
 } from "@solana-program/compute-budget";
@@ -34,6 +35,7 @@ jest.mock("@solana/kit", () => {
 
 import { makeCreateSmartTransaction } from "../createSmartTransaction.js";
 import { makeGetComputeUnits } from "../getComputeUnits.js";
+import type { CreateSmartTxDeps } from "../types.js";
 
 // Minimal no-op instruction that satisfies @solana/kit’s shape
 const makeNoopIx = (program: Address): Instruction<string, readonly any[]> => ({
@@ -526,6 +528,52 @@ describe("createSmartTransaction Tests", () => {
       MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES
     );
   });
+
+  it.each(["legacy", 0, 1] as const)(
+    "Rejects duplicate RequestHeapFrame instructions before RPC or signing on version %s",
+    async (version) => {
+      const getLatestBlockhash = jest.fn().mockReturnValue({
+        send: async () => ({ value: lifetimeA }),
+      });
+      const getComputeUnits = jest.fn().mockResolvedValue(42_000);
+      const getPriorityFeeEstimate = jest
+        .fn()
+        .mockResolvedValue({ priorityFeeEstimate: 10_000 });
+      const { create } = makeCreateSmartTransaction({
+        raw: { getLatestBlockhash } as unknown as CreateSmartTxDeps["raw"],
+        getComputeUnits,
+        getPriorityFeeEstimate,
+      });
+
+      const heap = getRequestHeapFrameInstruction({ bytes: 64 * 1024 });
+      const userIx = makeNoopIx(address("11111111111111111111111111111111"));
+      for (const bytes of [64 * 1024, 256 * 1024]) {
+        await expect(
+          create({
+            signers: [feePayerSigner],
+            instructions: [
+              heap,
+              userIx,
+              getRequestHeapFrameInstruction({ bytes }),
+            ],
+            version,
+          })
+        ).rejects.toThrow(/duplicate RequestHeapFrame/i);
+      }
+      expect(getLatestBlockhash).not.toHaveBeenCalled();
+      expect(getComputeUnits).not.toHaveBeenCalled();
+      expect(getPriorityFeeEstimate).not.toHaveBeenCalled();
+      expect(mockSign).not.toHaveBeenCalled();
+
+      // A different program can use the same instruction data.
+      const { message } = await create({
+        signers: [feePayerSigner],
+        instructions: [heap, { ...userIx, data: heap.data }],
+        version,
+      });
+      expect(programAddrs(message)).toContain(userIx.programAddress);
+    }
+  );
 
   it("Rejects an invalid loadedAccountsDataSizeLimit before any RPC round-trip", async () => {
     const sendOnce = jest.fn();

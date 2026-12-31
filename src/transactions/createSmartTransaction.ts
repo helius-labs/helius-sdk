@@ -6,7 +6,6 @@ import type {
   SignedTx,
 } from "./types.js";
 import type {
-  Address,
   Blockhash,
   Instruction,
   TransactionMessage,
@@ -31,7 +30,9 @@ import {
 } from "@solana/kit";
 
 import {
+  COMPUTE_BUDGET_PROGRAM_ADDRESS,
   MAX_COMPUTE_UNIT_LIMIT,
+  REQUEST_HEAP_FRAME_DISCRIMINATOR,
   getSetComputeUnitLimitInstruction,
   getSetComputeUnitPriceInstruction,
 } from "@solana-program/compute-budget";
@@ -45,9 +46,6 @@ import {
   MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES,
 } from "./validateTxMessage.js";
 
-const COMPUTE_BUDGET_PROGRAM_ADDRESS =
-  "ComputeBudget111111111111111111111111111111" as Address;
-
 /** The version 1 arm of kit's `TransactionMessage` union. */
 type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
 
@@ -59,20 +57,13 @@ const DRAFT_LIFETIME: BlockhashLifetime = {
 
 const ignore = () => {};
 
-const isComputeBudgetIx = (ix: Instruction<string, readonly any[]>) =>
-  ix.programAddress === COMPUTE_BUDGET_PROGRAM_ADDRESS;
-
 const computeBudgetInstructions = (microLamports: number, units: number) =>
   [
     getSetComputeUnitPriceInstruction({ microLamports }),
     getSetComputeUnitLimitInstruction({ units }),
   ] as const;
 
-/**
- * Every account address a message references, deduplicated, as the fee API's
- * `accountKeys` expects. Compiling is what resolves the fee payer, program IDs,
- * and instruction accounts into one ordered list.
- */
+/** Compilation deduplicates the payer, programs and accounts for fee estimation. */
 const getAccountKeys = (
   message: TransactionMessage & TransactionMessageWithFeePayer
 ): string[] => [...compileTransactionMessage(message).staticAccounts];
@@ -131,9 +122,18 @@ export const makeCreateSmartTransaction = ({
     const ixSigners = [feePayerSigner, ...signers].filter(
       (s) => !seen.has(s.address) && !!seen.add(s.address)
     );
-    const userIxs = instructions
-      .filter((ix) => !isComputeBudgetIx(ix))
-      .map((ix) => addSignersToInstruction(ixSigners, ix));
+
+    const userIxs: Instruction[] = [];
+    let hasHeapFrame = false;
+    for (const ix of instructions) {
+      if (ix.programAddress !== COMPUTE_BUDGET_PROGRAM_ADDRESS) {
+        userIxs.push(addSignersToInstruction(ixSigners, ix));
+      } else if (ix.data?.[0] === REQUEST_HEAP_FRAME_DISCRIMINATOR) {
+        if (hasHeapFrame)
+          throw new Error("Duplicate RequestHeapFrame instruction");
+        hasHeapFrame = true;
+      }
+    }
 
     // Fail before spending any RPC calls on a transaction that can't be built
     assertNoAddressLookupsOnV1(version, userIxs);
@@ -173,12 +173,7 @@ export const makeCreateSmartTransaction = ({
 
     assertWithinSizeLimit(simulationMsg);
 
-    /**
-     * The fee API reads the v0 wire format, so version 1 is priced by account
-     * key; others send the draft compiled but unsigned (zeroed signatures),
-     * since the API only reads its accounts. The draft is never signed, so a
-     * wallet only prompts for the final transaction.
-     */
+    // The fee API reads legacy/v0 unsigned drafts. For v1, send account keys.
     const feeRequest =
       version === 1
         ? {
@@ -195,10 +190,8 @@ export const makeCreateSmartTransaction = ({
             },
           };
 
-    // Simulation, fee estimate, and the final blockhash run concurrently. Each
-    // gets a no-op handler as it starts (errors are rethrown by the awaits
-    // below), so a request that fails while another is still awaited, or a
-    // later call that throws synchronously, can't leave a rejection unhandled.
+    // Handle each rejection immediately in case a later call throws synchronously.
+    // Awaiting the original promises below still surfaces errors in order.
     const lifetimeTask = raw.getLatestBlockhash({ commitment }).send();
     lifetimeTask.catch(ignore);
     const unitsTask = getComputeUnits(simulationMsg, {
