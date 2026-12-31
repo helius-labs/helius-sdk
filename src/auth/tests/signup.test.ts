@@ -690,4 +690,46 @@ describe("signupAndPay", () => {
     expect(result.txSignature).toBe("tx-abc");
     expect(result.paymentLink.paymentIntentId).toBe("pi_abc");
   });
+
+  it("caps waitForProject final sleep at the deadline and checks once more before timing out", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
+    try {
+      // 1st call in signup() returns [], subsequent calls in waitForProject() return []
+      mockListProjects.mockResolvedValue([]);
+      mockGetCheckoutPreview.mockResolvedValue(preview);
+      mockInitializeCheckout.mockResolvedValue(intent);
+      mockGetPaymentStatus.mockResolvedValue({
+        status: "completed",
+        phase: "complete",
+        subscriptionActive: true,
+        readyToRedirect: true,
+        message: "ok",
+      });
+
+      // Make the first listProjects inside waitForProject take 500 ms so the
+      // remaining time before the 30_000 ms deadline is not a multiple of 2_000 ms.
+      mockListProjects
+        .mockResolvedValueOnce([]) // signup()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              setTimeout(() => resolve([]), 500);
+            })
+        );
+
+      let settled = false;
+      const promise = signupAndPay(baseOpts).catch((err) => {
+        settled = true;
+        return err;
+      });
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(settled).toBe(true);
+      const err = await promise;
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toMatch(/no project was provisioned/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
