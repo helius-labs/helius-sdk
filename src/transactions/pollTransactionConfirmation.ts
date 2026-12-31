@@ -21,16 +21,6 @@ export const makePollTransactionConfirmation = (raw: Rpc<SolanaRpcApi>) => {
       lastValidBlockHeight,
     }: PollTxOptions = {}
   ): Promise<Signature> {
-    if (lastValidBlockHeight !== undefined) {
-      const chainHeight = Number(await raw.getBlockHeight().send());
-
-      if (Number(lastValidBlockHeight) - chainHeight > 150) {
-        throw new Error(
-          `Provided lastValidBlockHeight (${lastValidBlockHeight}) is more than 150 blocks ahead of current height (${chainHeight})`
-        );
-      }
-    }
-
     const started = Date.now();
     let expiredAtHeight: number | undefined;
     let lastRead = false;

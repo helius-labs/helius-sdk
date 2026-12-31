@@ -59,6 +59,20 @@ describe("pollTransactionConfirmation Tests", () => {
     );
   });
 
+  it("Keeps polling when the height read lags behind the blockhash", async () => {
+    // A blockhash is valid for 150 blocks, so a node one block behind the one
+    // that served it reports lastValidBlockHeight as 151 blocks ahead
+    const rpc = buildMockRpc(
+      [100],
+      [null, { confirmationStatus: "confirmed", err: null }]
+    );
+
+    const poll = makePollTransactionConfirmation(rpc);
+    await expect(
+      poll(SIG, { interval: 1, timeout: 50, lastValidBlockHeight: 251n })
+    ).resolves.toBe(SIG);
+  });
+
   it("Throws when block height exceeds lastValidBlockHeight", async () => {
     // Heights rise: 100 → 102, and status stays null
     const rpc = buildMockRpc([100, 101, 102], [null, null, null]);
@@ -142,7 +156,7 @@ describe("pollTransactionConfirmation Tests", () => {
     // Expiry observed with an inconclusive status must trigger one final,
     // fresher status read before the expiry error is thrown
     const rpc = buildMockRpc(
-      [100, 102],
+      [102],
       [null, { confirmationStatus: "confirmed", err: null }]
     );
 
@@ -162,14 +176,13 @@ describe("pollTransactionConfirmation Tests", () => {
     // Wall clock expires between observing expiry and the final status read;
     // the terminal read still runs so the caller gets the real outcome
     const rpc = buildMockRpc(
-      [100, 102],
+      [102],
       [null, { confirmationStatus: "confirmed", err: null }]
     );
 
     const nowSpy = jest
       .spyOn(Date, "now")
       .mockReturnValueOnce(0) // started
-      .mockReturnValueOnce(0) // first iteration's timeout check
       .mockReturnValue(10_000); // deadline long past for any later read
 
     try {
@@ -213,7 +226,7 @@ describe("pollTransactionConfirmation Tests", () => {
   it("Reports expiry rather than a timeout when both have passed", async () => {
     // Past the deadline with the blockhash expired, the caller gets the
     // definite expiry error (safe to resend), not the ambiguous timeout
-    const rpc = buildMockRpc([100, 102], [null, null]);
+    const rpc = buildMockRpc([102], [null, null]);
 
     const nowSpy = jest
       .spyOn(Date, "now")
