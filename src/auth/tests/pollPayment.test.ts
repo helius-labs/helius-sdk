@@ -26,6 +26,22 @@ describe("pollUntilTerminal", () => {
     jest.clearAllMocks();
   });
 
+  it.each([0, -1, NaN])(
+    "times out without requesting payment status when timeoutMs is %p",
+    async (timeoutMs) => {
+      mockGetPaymentStatus.mockResolvedValue({
+        ...baseStatus,
+        readyToRedirect: true,
+        status: "completed",
+      });
+
+      const outcome = await pollUntilTerminal("jwt", "intent", { timeoutMs });
+
+      expect(mockGetPaymentStatus).not.toHaveBeenCalled();
+      expect(outcome).toEqual({ kind: "timeout" });
+    }
+  );
+
   it("returns completed when readyToRedirect flips true", async () => {
     mockGetPaymentStatus.mockResolvedValueOnce({
       ...baseStatus,

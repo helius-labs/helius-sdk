@@ -31,6 +31,9 @@ export const pollUntilTerminal = async (
   options?: { timeoutMs?: number; intervalMs?: number; userAgent?: string }
 ): Promise<PollOutcome> => {
   const timeoutMs = options?.timeoutMs ?? CHECKOUT_POLL_TIMEOUT_MS;
+  // Require a positive timeout because a NaN deadline would never expire.
+  if (!(timeoutMs > 0)) return { kind: "timeout" };
+
   const intervalMs = options?.intervalMs ?? CHECKOUT_POLL_INTERVAL_MS;
   const deadline = Date.now() + timeoutMs;
   let lastRead = false;
