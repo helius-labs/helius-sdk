@@ -84,6 +84,8 @@ export type CreateSmartTxInput = Readonly<{
    * Program instructions. Compute-budget instructions are stripped and
    * replaced by the SDK's own budget — including any data-size-limit ix, so
    * use the `loadedAccountsDataSizeLimit` option rather than passing one.
+   * A `RequestHeapFrame` instruction is kept: on version `1` its size moves to
+   * the header config.
    */
   instructions: readonly Instruction<string, readonly any[]>[];
   /** Optional fee-payer override (Address or TransactionSigner). */
