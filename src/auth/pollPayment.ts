@@ -22,8 +22,7 @@ export type PollOutcome =
  * - `failed`    — `phase === "failed"`
  * - `timeout`   — deadline elapsed without a terminal phase
  *
- * The 410 catch lives inside the loop so that a 410 short-circuits but other
- * thrown errors propagate (matching the prior inline implementations).
+ * Request errors other than HTTP 410 propagate.
  */
 export const pollUntilTerminal = async (
   jwt: string,
@@ -31,9 +30,14 @@ export const pollUntilTerminal = async (
   options?: { timeoutMs?: number; intervalMs?: number; userAgent?: string }
 ): Promise<PollOutcome> => {
   const timeoutMs = options?.timeoutMs ?? CHECKOUT_POLL_TIMEOUT_MS;
+  // Require a positive timeout because a NaN deadline would never expire.
+  if (!(timeoutMs > 0)) return { kind: "timeout" };
+
   const intervalMs = options?.intervalMs ?? CHECKOUT_POLL_INTERVAL_MS;
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  let lastRead = false;
+
+  while (true) {
     let status: CheckoutStatusResponse;
     try {
       status = await getPaymentStatus(jwt, paymentIntentId, options?.userAgent);
@@ -44,7 +48,11 @@ export const pollUntilTerminal = async (
     if (status.readyToRedirect) return { kind: "completed", status };
     if (status.phase === "expired") return { kind: "expired", status };
     if (status.phase === "failed") return { kind: "failed", status };
-    await sleep(intervalMs);
+
+    const remaining = deadline - Date.now();
+    if (lastRead || remaining <= 0) return { kind: "timeout" };
+
+    lastRead = remaining <= intervalMs;
+    await sleep(Math.min(intervalMs, remaining));
   }
-  return { kind: "timeout" };
 };

@@ -26,6 +26,22 @@ describe("pollUntilTerminal", () => {
     jest.clearAllMocks();
   });
 
+  it.each([0, -1, NaN])(
+    "times out without requesting payment status when timeoutMs is %p",
+    async (timeoutMs) => {
+      mockGetPaymentStatus.mockResolvedValue({
+        ...baseStatus,
+        readyToRedirect: true,
+        status: "completed",
+      });
+
+      const outcome = await pollUntilTerminal("jwt", "intent", { timeoutMs });
+
+      expect(mockGetPaymentStatus).not.toHaveBeenCalled();
+      expect(outcome).toEqual({ kind: "timeout" });
+    }
+  );
+
   it("returns completed when readyToRedirect flips true", async () => {
     mockGetPaymentStatus.mockResolvedValueOnce({
       ...baseStatus,
@@ -107,5 +123,81 @@ describe("pollUntilTerminal", () => {
     const outcome = await pollUntilTerminal("jwt", "intent-6");
     expect(outcome.kind).toBe("timeout");
     expect(mockGetPaymentStatus).toHaveBeenCalled();
+  });
+
+  it("caps the last wait at the deadline and performs a final read", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
+    try {
+      mockGetPaymentStatus.mockResolvedValue({ ...baseStatus });
+
+      let settled = false;
+      const promise = pollUntilTerminal("jwt", "intent-7", {
+        timeoutMs: 25,
+        intervalMs: 20,
+      }).then((res) => {
+        settled = true;
+        return res;
+      });
+
+      await jest.advanceTimersByTimeAsync(25);
+      expect(settled).toBe(true);
+      const outcome = await promise;
+      expect(outcome.kind).toBe("timeout");
+      // Calls at t=0, t=20, and final read at t=25
+      expect(mockGetPaymentStatus).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("returns terminal status observed on the final read at the deadline", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
+    try {
+      mockGetPaymentStatus
+        .mockResolvedValueOnce({ ...baseStatus })
+        .mockResolvedValueOnce({
+          ...baseStatus,
+          readyToRedirect: true,
+          status: "completed",
+        });
+
+      const promise = pollUntilTerminal("jwt", "intent-8", {
+        timeoutMs: 10,
+        intervalMs: 50,
+      });
+
+      await jest.advanceTimersByTimeAsync(10);
+      const outcome = await promise;
+      expect(outcome.kind).toBe("completed");
+      expect(mockGetPaymentStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("does not add an extra wait when the timer fires 1 ms early", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
+    const nowSpy = jest.spyOn(Date, "now");
+    try {
+      // t=0 (deadline=10), t=0 (remaining=10 <= 50 -> lastRead=true), t=9 (1ms early)
+      nowSpy
+        .mockReturnValueOnce(1000)
+        .mockReturnValueOnce(1000)
+        .mockReturnValueOnce(1009);
+      mockGetPaymentStatus.mockResolvedValue({ ...baseStatus });
+
+      const promise = pollUntilTerminal("jwt", "intent-9", {
+        timeoutMs: 10,
+        intervalMs: 50,
+      });
+
+      await jest.advanceTimersByTimeAsync(10);
+      const outcome = await promise;
+      expect(outcome.kind).toBe("timeout");
+      expect(mockGetPaymentStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      nowSpy.mockRestore();
+      jest.useRealTimers();
+    }
   });
 });

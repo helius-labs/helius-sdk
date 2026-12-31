@@ -24,13 +24,19 @@ const waitForProject = async (
 ): Promise<{ projectId: string } & ReturnType<typeof existingApiKey>> => {
   const deadline = Date.now() + PROJECT_POLL_TIMEOUT_MS;
   let projectId: string | undefined;
-  while (Date.now() < deadline) {
+  let lastRead = false;
+
+  while (true) {
     const projects = await listProjects(jwt);
     if (projects.length > 0) {
       projectId = projects[0].id;
       break;
     }
-    await sleep(PROJECT_POLL_INTERVAL_MS);
+    const remaining = deadline - Date.now();
+    if (lastRead || remaining <= 0) break;
+
+    lastRead = remaining <= PROJECT_POLL_INTERVAL_MS;
+    await sleep(Math.min(PROJECT_POLL_INTERVAL_MS, remaining));
   }
   if (!projectId) {
     throw new Error(
