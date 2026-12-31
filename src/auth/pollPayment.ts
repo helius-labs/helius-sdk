@@ -22,8 +22,7 @@ export type PollOutcome =
  * - `failed`    — `phase === "failed"`
  * - `timeout`   — deadline elapsed without a terminal phase
  *
- * The 410 catch lives inside the loop so that a 410 short-circuits but other
- * thrown errors propagate (matching the prior inline implementations).
+ * Request errors other than HTTP 410 propagate.
  */
 export const pollUntilTerminal = async (
   jwt: string,
