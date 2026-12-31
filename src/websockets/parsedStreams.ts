@@ -353,7 +353,6 @@ const makeQueue = <T>(
   onReturn: () => void
 ): Queue<T> => {
   const buffer: T[] = [];
-  // One per pending next(), so concurrent consumers all settle
   const waiters: {
     resolve: (r: IteratorResult<T>) => void;
     reject: (err: Error) => void;
