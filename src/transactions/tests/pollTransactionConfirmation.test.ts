@@ -156,7 +156,7 @@ describe("pollTransactionConfirmation Tests", () => {
     // Expiry observed with an inconclusive status must trigger one final,
     // fresher status read before the expiry error is thrown
     const rpc = buildMockRpc(
-      [100, 102],
+      [102],
       [null, { confirmationStatus: "confirmed", err: null }]
     );
 
@@ -176,14 +176,13 @@ describe("pollTransactionConfirmation Tests", () => {
     // Wall clock expires between observing expiry and the final status read;
     // the terminal read still runs so the caller gets the real outcome
     const rpc = buildMockRpc(
-      [100, 102],
+      [102],
       [null, { confirmationStatus: "confirmed", err: null }]
     );
 
     const nowSpy = jest
       .spyOn(Date, "now")
       .mockReturnValueOnce(0) // started
-      .mockReturnValueOnce(0) // first iteration's timeout check
       .mockReturnValue(10_000); // deadline long past for any later read
 
     try {
