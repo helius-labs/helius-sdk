@@ -59,6 +59,20 @@ describe("pollTransactionConfirmation Tests", () => {
     );
   });
 
+  it("Keeps polling when the height read lags behind the blockhash", async () => {
+    // A blockhash is valid for 150 blocks, so a node one block behind the one
+    // that served it reports lastValidBlockHeight as 151 blocks ahead
+    const rpc = buildMockRpc(
+      [100],
+      [null, { confirmationStatus: "confirmed", err: null }]
+    );
+
+    const poll = makePollTransactionConfirmation(rpc);
+    await expect(
+      poll(SIG, { interval: 1, timeout: 50, lastValidBlockHeight: 251n })
+    ).resolves.toBe(SIG);
+  });
+
   it("Throws when block height exceeds lastValidBlockHeight", async () => {
     // Heights rise: 100 → 102, and status stays null
     const rpc = buildMockRpc([100, 101, 102], [null, null, null]);
@@ -213,7 +227,7 @@ describe("pollTransactionConfirmation Tests", () => {
   it("Reports expiry rather than a timeout when both have passed", async () => {
     // Past the deadline with the blockhash expired, the caller gets the
     // definite expiry error (safe to resend), not the ambiguous timeout
-    const rpc = buildMockRpc([100, 102], [null, null]);
+    const rpc = buildMockRpc([102], [null, null]);
 
     const nowSpy = jest
       .spyOn(Date, "now")
