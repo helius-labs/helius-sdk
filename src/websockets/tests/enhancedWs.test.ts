@@ -430,4 +430,35 @@ describe("makeEnhancedWsClient", () => {
 
     client.close();
   });
+
+  it("settles both of two concurrently-pending next() calls", async () => {
+    const client = makeEnhancedWsClient(TEST_URL);
+    const subPromise = client.transactionSubscribe({});
+    await jest.advanceTimersByTimeAsync(0);
+    respondToLatest(lastWs(), 1);
+    const sub = await subPromise;
+
+    const iter = sub[Symbol.asyncIterator]();
+    // Two next() calls are outstanding before any notification arrives
+    const first = iter.next();
+    const second = iter.next();
+
+    const ws = lastWs();
+    ws._receive({
+      method: "transactionNotification",
+      params: { subscription: 1, result: { signature: "s1", slot: 100 } },
+    });
+    ws._receive({
+      method: "transactionNotification",
+      params: { subscription: 1, result: { signature: "s2", slot: 101 } },
+    });
+
+    await jest.advanceTimersByTimeAsync(0);
+    // The first next() must not be dropped by the second overwriting it
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.value.signature).toBe("s1");
+    expect(b.value.signature).toBe("s2");
+
+    client.close();
+  });
 });
