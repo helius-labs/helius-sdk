@@ -200,18 +200,20 @@ export const makeEnhancedWsClient = (
     iterable: AsyncIterable<T>;
   } => {
     const buffer: T[] = [];
-    let waiting: ((value: IteratorResult<T>) => void) | undefined;
-    let rejectWaiting: ((err: Error) => void) | undefined;
+    // One per pending next(), so concurrent consumers all settle
+    const waiters: {
+      resolve: (value: IteratorResult<T>) => void;
+      reject: (err: Error) => void;
+    }[] = [];
     let finished = false;
     let iteratorError: Error | undefined;
 
     const sink: SubscriptionSink<T> = {
       push(value: T) {
         if (finished) return;
-        if (waiting) {
-          const resolve = waiting;
-          waiting = rejectWaiting = undefined;
-          resolve({ value, done: false });
+        const waiter = waiters.shift();
+        if (waiter) {
+          waiter.resolve({ value, done: false });
         } else {
           if (buffer.length >= BUFFER_LIMIT) {
             buffer.shift(); // Drop oldest
@@ -221,19 +223,15 @@ export const makeEnhancedWsClient = (
       },
       done() {
         finished = true;
-        if (waiting) {
-          const resolve = waiting;
-          waiting = rejectWaiting = undefined;
-          resolve({ value: undefined as any, done: true });
+        for (const w of waiters.splice(0)) {
+          w.resolve({ value: undefined as any, done: true });
         }
       },
       error(err: Error) {
         iteratorError = err;
         finished = true;
-        if (rejectWaiting) {
-          const reject = rejectWaiting;
-          waiting = rejectWaiting = undefined;
-          reject(err);
+        for (const w of waiters.splice(0)) {
+          w.reject(err);
         }
       },
     };
@@ -250,8 +248,7 @@ export const makeEnhancedWsClient = (
               return Promise.resolve({ value: undefined as any, done: true });
             }
             return new Promise((resolve, reject) => {
-              waiting = resolve;
-              rejectWaiting = reject;
+              waiters.push({ resolve, reject });
             });
           },
           // Leaving `for await` early unsubscribes

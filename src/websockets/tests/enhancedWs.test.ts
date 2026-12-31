@@ -430,4 +430,86 @@ describe("makeEnhancedWsClient", () => {
 
     client.close();
   });
+
+  it("settles both of two concurrently-pending next() calls", async () => {
+    const client = makeEnhancedWsClient(TEST_URL);
+    const subPromise = client.transactionSubscribe({});
+    await jest.advanceTimersByTimeAsync(0);
+    respondToLatest(lastWs(), 1);
+    const sub = await subPromise;
+
+    const iter = sub[Symbol.asyncIterator]();
+    // Two next() calls are outstanding before any notification arrives
+    const first = iter.next();
+    const second = iter.next();
+
+    const ws = lastWs();
+    ws._receive({
+      method: "transactionNotification",
+      params: { subscription: 1, result: { signature: "s1", slot: 100 } },
+    });
+    ws._receive({
+      method: "transactionNotification",
+      params: { subscription: 1, result: { signature: "s2", slot: 101 } },
+    });
+
+    await jest.advanceTimersByTimeAsync(0);
+    // The first next() must not be dropped by the second overwriting it
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.value.signature).toBe("s1");
+    expect(b.value.signature).toBe("s2");
+
+    client.close();
+  });
+
+  describe("concurrent next() calls when a subscription ends", () => {
+    const subscribeWithPendingReads = async () => {
+      const client = makeEnhancedWsClient(TEST_URL);
+      const subPromise = client.accountSubscribe("PubKey123");
+      await jest.advanceTimersByTimeAsync(0);
+      const ws = lastWs();
+      respondToLatest(ws, 7);
+      const sub = await subPromise;
+      const first = sub[Symbol.asyncIterator]().next();
+      const second = sub[Symbol.asyncIterator]().next();
+      return { client, ws, sub, first, second };
+    };
+
+    it("completes both reads on client close", async () => {
+      const { client, first, second } = await subscribeWithPendingReads();
+      client.close();
+
+      await expect(Promise.all([first, second])).resolves.toEqual([
+        { value: undefined, done: true },
+        { value: undefined, done: true },
+      ]);
+    });
+
+    it("completes both reads before the unsubscribe acknowledgement", async () => {
+      const { client, ws, sub, first, second } =
+        await subscribeWithPendingReads();
+      const unsub = sub.unsubscribe();
+
+      await expect(Promise.all([first, second])).resolves.toEqual([
+        { value: undefined, done: true },
+        { value: undefined, done: true },
+      ]);
+      respondToLatest(ws, true);
+      await expect(unsub).resolves.toBe(true);
+      client.close();
+    });
+
+    it.each([
+      ["onerror", "Enhanced WebSocket connection error"],
+      ["onclose", "Enhanced WebSocket connection closed unexpectedly"],
+    ] as const)("rejects both reads on %s", async (event, message) => {
+      const { ws, first, second } = await subscribeWithPendingReads();
+      ws[event]!();
+
+      await Promise.all([
+        expect(first).rejects.toThrow(message),
+        expect(second).rejects.toThrow(message),
+      ]);
+    });
+  });
 });
