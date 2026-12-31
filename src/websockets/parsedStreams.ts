@@ -353,26 +353,27 @@ const makeQueue = <T>(
   onReturn: () => void
 ): Queue<T> => {
   const buffer: T[] = [];
-  let waiting: ((r: IteratorResult<T>) => void) | undefined;
-  let rejectWaiting: ((err: Error) => void) | undefined;
+  // One per pending next(), so concurrent consumers all settle
+  const waiters: {
+    resolve: (r: IteratorResult<T>) => void;
+    reject: (err: Error) => void;
+  }[] = [];
   let finished = false;
   let failure: Error | undefined;
 
   const settle = () => {
-    const resolve = waiting;
-    const reject = rejectWaiting;
-    waiting = rejectWaiting = undefined;
-    if (failure && reject) reject(failure);
-    else resolve?.({ value: undefined, done: true });
+    for (const waiter of waiters.splice(0)) {
+      if (failure) waiter.reject(failure);
+      else waiter.resolve({ value: undefined, done: true });
+    }
   };
 
   return {
     push(value) {
       if (finished) return;
-      if (waiting) {
-        const resolve = waiting;
-        waiting = rejectWaiting = undefined;
-        resolve({ value, done: false });
+      const waiter = waiters.shift();
+      if (waiter) {
+        waiter.resolve({ value, done: false });
       } else if (buffer.length >= BUFFER_LIMIT) {
         onOverflow();
       } else {
@@ -397,14 +398,14 @@ const makeQueue = <T>(
               : Promise.resolve({ value: undefined, done: true });
           }
           return new Promise<IteratorResult<T>>((resolve, reject) => {
-            waiting = resolve;
-            rejectWaiting = reject;
+            waiters.push({ resolve, reject });
           });
         },
         // Leaving `for await` early stops the subscription
         return() {
           finished = true;
           buffer.length = 0;
+          settle();
           onReturn();
           return Promise.resolve({ value: undefined, done: true });
         },
