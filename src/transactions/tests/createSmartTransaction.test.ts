@@ -7,11 +7,13 @@ import {
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
   getTransactionDecoder,
+  getTransactionMessageHeapSize,
   getTransactionMessageLoadedAccountsDataSizeLimit,
   getTransactionMessageSize,
 } from "@solana/kit";
 import { MAX_LOADED_ACCOUNTS_DATA_SIZE_BYTES } from "../validateTxMessage.js";
 import {
+  getRequestHeapFrameInstruction,
   getSetComputeUnitLimitInstruction,
   getSetComputeUnitPriceInstruction,
 } from "@solana-program/compute-budget";
@@ -612,6 +614,49 @@ describe("createSmartTransaction Tests", () => {
       USER_PROGRAM,
     ]);
   });
+
+  it.each(["legacy", 0, 1] as const)(
+    "Keeps a requested heap frame on version %s",
+    async (version) => {
+      const raw: any = {
+        getLatestBlockhash: jest.fn().mockReturnValue({
+          send: jest.fn().mockResolvedValue({ value: lifetimeA }),
+        }),
+      };
+      const getComputeUnits = jest.fn().mockResolvedValue(42_000);
+
+      const { create } = makeCreateSmartTransaction({
+        raw,
+        getComputeUnits,
+        getPriorityFeeEstimate: jest
+          .fn()
+          .mockResolvedValue({ priorityFeeEstimate: 10_000 }),
+      });
+
+      const USER_PROGRAM = address("11111111111111111111111111111111");
+      const { message } = await create({
+        signers: [feePayerSigner],
+        instructions: [
+          getRequestHeapFrameInstruction({ bytes: 256 * 1024 }),
+          makeNoopIx(USER_PROGRAM),
+        ],
+        version,
+      });
+
+      // Simulated with the heap the transaction will run with
+      const [simulated] = getComputeUnits.mock.calls[0];
+      expect(getTransactionMessageHeapSize(simulated)).toBe(256 * 1024);
+      expect(getTransactionMessageHeapSize(message)).toBe(256 * 1024);
+
+      // v1 carries it in the header, not as an instruction
+      expect(programAddrs(message)).toEqual(
+        version === 1
+          ? [USER_PROGRAM]
+          : [CB_ADDR, CB_ADDR, CB_ADDR, USER_PROGRAM]
+      );
+      expect(programAddrs(simulated)).toEqual(programAddrs(message));
+    }
+  );
 
   it("Reports the equivalent total lamport fee on legacy and v0", async () => {
     const sendOnce = jest.fn().mockResolvedValue({ value: lifetimeA });

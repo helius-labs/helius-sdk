@@ -19,11 +19,13 @@ import {
   compileTransaction,
   compileTransactionMessage,
   getBase64EncodedWireTransaction,
+  getTransactionMessageHeapSize,
   pipe,
   prependTransactionMessageInstructions,
   appendTransactionMessageInstructions,
   setTransactionMessageComputeUnitLimit,
   setTransactionMessageFeePayerSigner,
+  setTransactionMessageHeapSize,
   setTransactionMessageLifetimeUsingBlockhash,
   setTransactionMessageLoadedAccountsDataSizeLimit,
   setTransactionMessagePriorityFeeLamports,
@@ -139,6 +141,12 @@ export const makeCreateSmartTransaction = ({
     assertNoAddressLookupsOnV1(version, userIxs);
     assertValidLoadedAccountsDataSizeLimit(loadedAccountsDataSizeLimit);
 
+    // Stripped with the compute-budget ixs above, but not replaced by the SDK
+    const heapSize = getTransactionMessageHeapSize({
+      version: 0,
+      instructions,
+    });
+
     // Always written on v1 — an absent header field is a 0-byte budget under
     // SIMD-0385 — and applied to the draft too, so the simulation runs against
     // the budget the transaction will carry. Legacy/v0 opt in explicitly; kit's
@@ -158,6 +166,7 @@ export const makeCreateSmartTransaction = ({
           resolvedDataSizeLimit,
           m
         ),
+      (m) => setTransactionMessageHeapSize(heapSize, m),
       (m) => appendTransactionMessageInstructions(userIxs, m)
     );
 
@@ -263,6 +272,7 @@ export const makeCreateSmartTransaction = ({
           resolvedDataSizeLimit,
           m
         ),
+      (m) => setTransactionMessageHeapSize(heapSize, m),
       (m) => appendTransactionMessageInstructions(userIxs, m)
     );
 
