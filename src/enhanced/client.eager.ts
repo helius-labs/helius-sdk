@@ -41,9 +41,15 @@ const handle = async <T>(res: Response): Promise<T> => {
   if (!res.ok) {
     let message = text || res.statusText || "Unknown Helius error";
     try {
+      // The API returns `{ error: string }`; the gateway (auth, rate limits)
+      // returns `{ error: { message } }` or a bare `{ message }`
       const json = text ? JSON.parse(text) : undefined;
+      const error = json?.error;
       message =
-        json?.error?.message ?? json?.message ?? res.statusText ?? message;
+        (typeof error === "string" ? error : error?.message) ||
+        json?.message ||
+        res.statusText ||
+        message;
     } catch {
       // Non-JSON error body (e.g. a gateway error page); keep the raw text
     }

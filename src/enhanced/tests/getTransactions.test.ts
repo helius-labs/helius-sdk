@@ -98,6 +98,31 @@ describe("Enhanced getTransactions Tests", () => {
     ).rejects.toThrow("Helius HTTP 400: You did a bad thing");
   });
 
+  it.each([
+    [
+      { error: "invalid request payload" },
+      "Bad Request",
+      "invalid request payload",
+    ],
+    [{ message: "Plan limit reached" }, "Bad Request", "Plan limit reached"],
+    [{ error: "" }, "Bad Request", "Bad Request"],
+    [{ code: 7 }, "", '{"code":7}'],
+  ])(
+    "Reads the message from %j with statusText %j",
+    async (body, statusText, expected) => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText,
+        text: async () => JSON.stringify(body),
+      } as Response);
+
+      await expect(
+        client.getTransactions({ transactions: ["bad-tx"] })
+      ).rejects.toThrow(`Helius HTTP 400: ${expected}`);
+    }
+  );
+
   it("Throws an HTTP error when the error body is an HTML page", async () => {
     fetchMock.mockResolvedValue({
       ok: false,

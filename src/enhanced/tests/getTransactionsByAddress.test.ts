@@ -81,6 +81,28 @@ describe("Enhanced getTransactionsByAddress Tests", () => {
     ).rejects.toThrow("Helius HTTP 500: boom");
   });
 
+  // HTTP/2 responses have no reason phrase, so `statusText` is ""
+  it.each(["Not Found", ""])(
+    "Keeps the continuation signature from a string error (statusText %j)",
+    async (statusText) => {
+      const error =
+        "Failed to find events within the search period. To continue search, query the API again with the `before-signature` parameter set to someSig.";
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText,
+        text: async () => JSON.stringify({ error }),
+      } as Response);
+
+      await expect(
+        client.getTransactionsByAddress({
+          address: "some-address",
+          type: "NFT_SALE",
+        })
+      ).rejects.toThrow(`Helius HTTP 404: ${error}`);
+    }
+  );
+
   it("Throws an HTTP error when the error body is not JSON", async () => {
     fetchMock.mockResolvedValue({
       ok: false,
