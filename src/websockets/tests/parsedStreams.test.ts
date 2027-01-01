@@ -1302,3 +1302,82 @@ describe("WebSocket implementation", () => {
     }
   });
 });
+
+// ── Concurrent next() calls and iterator.return() ─────────────────────
+
+describe("concurrent next() calls", () => {
+  const subscribeWithPendingReads = async (
+    options?: Parameters<typeof makeParsedStreamsClient>[1]
+  ) => {
+    const client = makeParsedStreamsClient("KEY", {
+      WebSocket: WS,
+      ...options,
+    });
+    const sub = await subscribeWith(client, 7);
+    const iter = sub[Symbol.asyncIterator]();
+    const first = iter.next();
+    const second = iter.next();
+    return { client, ws: last(), sub, iter, first, second };
+  };
+
+  it("delivers notifications in FIFO order to concurrently-pending next() calls", async () => {
+    const { client, ws, first, second } = await subscribeWithPendingReads();
+    ws.notify(7, 10, "sig-10");
+    ws.notify(7, 11, "sig-11");
+
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.value).toMatchObject({ context: { slot: 10 } });
+    expect(b.value).toMatchObject({ context: { slot: 11 } });
+    client.close();
+  });
+
+  it("completes all pending next() calls on client.close()", async () => {
+    const { client, first, second } = await subscribeWithPendingReads();
+    client.close();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { value: undefined, done: true },
+      { value: undefined, done: true },
+    ]);
+  });
+
+  it("completes all pending next() calls before the unsubscribe acknowledgement", async () => {
+    const { client, ws, sub, first, second } =
+      await subscribeWithPendingReads();
+    const unsub = sub.unsubscribe();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { value: undefined, done: true },
+      { value: undefined, done: true },
+    ]);
+    await until(() => ws.sent.length === 2);
+    ws.reply(true);
+    await expect(unsub).resolves.toBe(true);
+    client.close();
+  });
+
+  it("completes pending next() calls when iterator.return() is called", async () => {
+    const { client, iter, first, second } = await subscribeWithPendingReads();
+    const returned = await iter.return!();
+
+    expect(returned).toEqual({ value: undefined, done: true });
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { value: undefined, done: true },
+      { value: undefined, done: true },
+    ]);
+    client.close();
+  });
+
+  it("rejects all pending next() calls when the subscription fails", async () => {
+    const { client, ws, first, second } = await subscribeWithPendingReads({
+      reconnect: false,
+    });
+    ws.serverClose(1006);
+
+    await Promise.all([
+      expect(first).rejects.toThrow("Parsed Streams connection closed"),
+      expect(second).rejects.toThrow("Parsed Streams connection closed"),
+    ]);
+    client.close();
+  });
+});
