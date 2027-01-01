@@ -6,6 +6,9 @@ import type {
 import { BroadcastOptions } from "./types.js";
 import { stringifyTxError } from "./pollTransactionConfirmation.js";
 
+/** How many blocks a new blockhash stays valid. */
+const BLOCKHASH_VALID_BLOCKS = 150;
+
 export const broadcastTransactionFactory = (raw: Rpc<SolanaRpcApi>) => {
   return async function broadcastBase64(
     wireTx64: string,
@@ -32,11 +35,13 @@ export const broadcastTransactionFactory = (raw: Rpc<SolanaRpcApi>) => {
       .send();
 
     const bhInfo = await raw.getLatestBlockhash({ commitment }).send();
-    let lastValidBlockHeight = bhInfo.value.lastValidBlockHeight;
+    const lastValidBlockHeight = Number(bhInfo.value.lastValidBlockHeight);
 
-    const chainHeight = Number(await raw.getBlockHeight().send());
+    // The blockhash also gives the current height. A separate read can lag
+    // behind it, which would end the poll while the tx can still land
+    const chainHeight = lastValidBlockHeight - BLOCKHASH_VALID_BLOCKS;
     const expiry = Math.min(
-      Number(lastValidBlockHeight),
+      lastValidBlockHeight,
       chainHeight + lastValidBlockHeightOffset
     );
 
