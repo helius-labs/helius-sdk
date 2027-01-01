@@ -81,6 +81,9 @@ export type CreateSmartTxInput = Readonly<{
   /** All required signers. First signer is the default fee-payer. */
   signers: readonly TransactionSigner<string>[];
   /**
+   * Duplicate `RequestHeapFrame` instructions are rejected
+   * before simulation, even when they request the same size.
+   *
    * Program instructions. Compute-budget instructions are stripped and
    * replaced by the SDK's own budget — including any data-size-limit ix, so
    * use the `loadedAccountsDataSizeLimit` option rather than passing one.
